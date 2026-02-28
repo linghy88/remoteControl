@@ -14,7 +14,7 @@
 
 
 // 用于应用程序“关于”菜单项的 CAboutDlg 对话框
-
+// main分支内容
 class CAboutDlg : public CDialogEx
 {
 public:
