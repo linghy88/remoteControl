@@ -11,8 +11,8 @@
 
 
 // 唯一的应用程序对象
-
-CWinApp theApp;
+// 测试
+CWinApp theApp;   
 
 using namespace std;
 
