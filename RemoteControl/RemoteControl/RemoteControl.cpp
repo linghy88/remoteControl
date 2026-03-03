@@ -5,6 +5,7 @@
 #include "framework.h"
 #include "RemoteControl.h"
 #include "ServerSocket.h"
+#include <direct.h>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -16,6 +17,37 @@
 CWinApp theApp;   
 
 using namespace std;
+
+// 输出数据包
+void Dump(BYTE* pData, size_t nSize) {
+    std::string strOut;
+    for (int i = 0; i < nSize; ++i) {
+        char buf[8]{};
+        if (i > 0 && (i % 15) == 0) strOut += "\n";
+        snprintf(buf, sizeof(buf), "%02X ", pData[i] & 0xFF);
+        strOut += buf;
+    }
+    strOut += "\n";
+    OutputDebugStringA(strOut.c_str());
+}
+
+// 获取设备信息（磁盘）
+int GetDriveInfo() {
+    std::string result;
+    for (int i = 1; i <= 26; ++i) {
+        if (_chdrive(i) == 0) { // 检查分区是否存在
+            if(result.size()>0)
+                result += ',';
+            result += 'A' + i - 1;
+            
+        }
+    }
+    CPacket pack(1, (BYTE*)result.c_str(), result.length());
+    //Dump((BYTE*)pack.GetData(), pack.size());
+    pack.dump();
+    //CServerSocket::getInstance().SendData(pack);
+    return 0;
+}
 
 int main()
 {
@@ -35,24 +67,25 @@ int main()
         }
         else
         {
-            CServerSocket& server = CServerSocket::getInstance();
-            int count = 0;
-            
-            if (server.InitScoket() == false) {
-                MessageBox(NULL, _T("网络初始化失败，请检查网络状态！"), _T("错误"), MB_OK | MB_ICONERROR);
-                exit(0);
-            }
-        
-            while (server.AcceptClient() == false) {
-                if (count == 3) {
-                    MessageBox(NULL, _T("多次接入用户失败，结束程序！"), _T("错误"), MB_OK | MB_ICONERROR);
-                    exit(0);
-                }
-                MessageBox(NULL, _T("接入用户失败,自动尝试！"), _T("错误"), MB_OK | MB_ICONERROR);
-                count++;
-            }  
-            int ret = server.DealCommand(); // 获取命令
-            
+            //CServerSocket& server = CServerSocket::getInstance();
+            //int count = 0;
+            //
+            //if (server.InitScoket() == false) {
+            //    MessageBox(NULL, _T("网络初始化失败，请检查网络状态！"), _T("错误"), MB_OK | MB_ICONERROR);
+            //    exit(0);
+            //}
+            //while (server.AcceptClient() == false) {
+            //    if (count == 3) {
+            //        MessageBox(NULL, _T("多次接入用户失败，结束程序！"), _T("错误"), MB_OK | MB_ICONERROR);
+            //        exit(0);
+            //    }
+            //    MessageBox(NULL, _T("接入用户失败,自动尝试！"), _T("错误"), MB_OK | MB_ICONERROR);
+            //    count++;
+            //}  
+            //int ret = server.DealCommand(); // 获取命令
+
+            // 文件需求 -》磁盘
+            GetDriveInfo();
         }
     }
     else

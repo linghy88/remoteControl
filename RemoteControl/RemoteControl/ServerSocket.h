@@ -6,6 +6,8 @@
 
 // 封装套接字相关功能
 
+#pragma pack(push)
+#pragma pack(1)
 class CPacket
 {
 public:
@@ -28,7 +30,7 @@ public:
 		return *this;
 	}
 	// 数据解析构造
-	CPacket(const BYTE* pData, size_t& nSize) {
+	CPacket(const BYTE* pData, size_t& nSize):sHead(0), nLength(0), sCmd(0),sSum(0){
 		int pos = 0;
 		// 包头获取
 		for (; pos < nSize - 1; ++pos) {
@@ -76,6 +78,48 @@ public:
 		}
 		nSize = 0;
 	}
+	// 封装命令
+	CPacket(WORD cmd, const BYTE* pData, size_t nSize) {
+		sHead = 0xFEFF;
+		nLength = (DWORD)(nSize + 4); // 加上命令、校验和
+		sCmd = cmd;
+		strData.resize(nSize);
+		memcpy((void*)strData.c_str(), pData, nSize);
+		sSum = 0;
+		for (int i = 0; i < nSize; ++i) {
+			sSum += pData[i];
+		}
+	}
+
+	size_t size() {
+		return nLength + 6;
+	}
+
+	const char* GetData() {
+		dataPack.resize(nLength + 6);
+		BYTE* pData = (BYTE*)dataPack.c_str(); // 转换为unsigned char填充数据
+		*(WORD*)pData = sHead; pData += 2;
+		*(DWORD*)pData = nLength; pData += 4;
+		*(WORD*)pData = sCmd; pData += 2;
+		memcpy(pData, strData.c_str(), strData.length()); pData += strData.length();
+		*(WORD*)pData = sSum;
+		return dataPack.c_str();
+	}
+
+	void dump() {
+		std::string strOut;
+		BYTE* pData = (BYTE*)GetData();
+		for (int i = 0; i < size(); ++i) {
+			char buf[8]{};
+			if (i > 0 && (i % 15) == 0) strOut += "\n";
+			snprintf(buf, sizeof(buf), "%02X ", pData[i] & 0xFF);
+			strOut += buf;
+		}
+		strOut += "\n";
+		OutputDebugStringA(strOut.c_str());
+	}
+
+	// 析构
 	~CPacket() {}
 
 public:
@@ -84,7 +128,27 @@ public:
 	WORD sCmd; // 命令
 	std::string strData; // 数据
 	WORD sSum; // 校验和
+	std::string dataPack; // 完整数据包 
 };
+//std::ostream& operator<<(std::ostream& os,CPacket& pack) {
+//	//std::string strOut;
+//	//BYTE* pData = (BYTE*)pack.GetData();
+//	//OutputDebugStringA(pack.GetData());
+//	//size_t nSize = pack.size();
+//	//for (int i = 0; i < nSize; ++i) {
+//	//	char buf[8]{};
+//	//	if (i > 0 && (i % 15) == 0) strOut += "\n";
+//	//	snprintf(buf, sizeof(buf), "%02X ", pData[i] & 0xFF);
+//	//	strOut += buf;
+//	//}
+//	///*strOut += "\n";*/
+//	os << pack.GetData();
+//	return os;
+//}
+
+#pragma pack(pop)
+
+
 
 class CServerSocket
 {
@@ -130,7 +194,7 @@ public:
 		size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
 			size_t readlen = 0;
-			if ((readlen = recv(m_clnt, buf + index, BUF_SIZE - index, 0)) <= 0) {
+			if ((readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0)) <= 0) {
 				delete[] buf;
 				return -1;
 			}
@@ -156,7 +220,13 @@ public:
 	}
 
 	bool SendData(const char* pData, int nsize) {
+		if (m_clnt == -1) return false;
 		return send(m_clnt, pData, nsize, 0) > 0 ? true : false;
+	}
+
+	bool SendData(const CPacket& pack) {
+		if (m_clnt == -1) return false;
+		return send(m_clnt, (const char*)&pack, pack.nLength + 6, 0) > 0 ? true : false;
 	}
 
 private:
