@@ -130,7 +130,7 @@ public:
 		size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
 			size_t readlen = 0;
-			if (readlen = recv(m_clnt, buf + index, BUF_SIZE - index, 0) <= 0) {
+			if ((readlen = recv(m_clnt, buf + index, BUF_SIZE - index, 0)) <= 0) {
 				delete[] buf;
 				return -1;
 			}

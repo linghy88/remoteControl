@@ -51,8 +51,8 @@ int main()
                 MessageBox(NULL, _T("接入用户失败,自动尝试！"), _T("错误"), MB_OK | MB_ICONERROR);
                 count++;
             }  
-            int ret = server.DealCommand();
-            // TODO
+            int ret = server.DealCommand(); // 获取命令
+            
         }
     }
     else
