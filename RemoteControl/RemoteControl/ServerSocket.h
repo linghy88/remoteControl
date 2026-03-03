@@ -6,6 +6,86 @@
 
 // 封装套接字相关功能
 
+class CPacket
+{
+public:
+	CPacket():sHead(0),nLength(0),sCmd(0),sSum(0) {}
+	// 拷贝构造
+	CPacket(const CPacket& pack) {
+		sHead = pack.sHead;
+		nLength = pack.nLength;
+		sCmd = pack.sCmd;
+		strData = pack.strData;
+		sSum = pack.sSum;
+	}
+	// 赋值构造
+	CPacket& operator=(const CPacket& pack) {
+		sHead = pack.sHead;
+		nLength = pack.nLength;
+		sCmd = pack.sCmd;
+		strData = pack.strData;
+		sSum = pack.sSum;
+		return *this;
+	}
+	// 数据解析构造
+	CPacket(const BYTE* pData, size_t& nSize) {
+		int pos = 0;
+		// 包头获取
+		for (; pos < nSize - 1; ++pos) {
+			WORD val = (pData[pos] << 8) + pData[pos + 1]; // 大端序
+			if (val == 0xFEFF) {
+				sHead = val;
+				pos += 2; // 跳过包头的长度，指向下一个数据段
+				break;
+			}	
+		}
+		// 数据包不完整 ：长度 + 命令 + 检验和（数据可能为空，不计算）
+		if (pos + 4 + 2 + 2 > nSize) {
+			nSize = 0;
+			return;
+		}
+		// 长度获取(包含了命令、数据、校验的长度)
+		nLength = *(DWORD*)(pData + pos);
+		pos += 4; // 跳过长度字节
+
+		// 包未完全收到，比如缓冲区太小
+		if (nLength + pos > nSize) {
+			nSize = 0;
+			return;
+		}
+
+		// 命令获取
+		sCmd = *(WORD*)(pData + pos);
+		pos += 2;
+
+		// 数据拷贝
+		if (nLength > 4) { // 是否存在数据
+			strData.resize(nLength - 2 - 2);// 除去命令和校验和的长度
+			memcpy((void*)strData.c_str(), (pData + pos), nLength - 4);
+			pos += nLength - 4;
+		}
+		// 和校验
+		sSum = *(WORD*)(pData + pos);
+		WORD sum = 0;
+		for (WORD c : strData) { // 转换为unsigned char
+			sum += c;
+		}
+		if (sum == sSum) {
+			nSize = pos; // 已经用掉的长度
+			return;
+		}
+		nSize = 0;
+	}
+	~CPacket() {}
+
+public:
+	WORD sHead; // 包头
+	DWORD nLength; // 长度
+	WORD sCmd; // 命令
+	std::string strData; // 数据
+	WORD sSum; // 校验和
+};
+
 class CServerSocket
 {
 public:
@@ -42,33 +122,53 @@ public:
 		return true;
 	}
 
+#define BUF_SIZE 4096
 	int DealCommand() {
-		if (m_clnt < 0) return false;
-		char buf[1024]{};
-		int readlen = 0;
+		if (m_clnt == -1) return -1;
+		char* buf = new char[BUF_SIZE];
+		memset(buf, 0, sizeof(buf));
+		size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
-			if (readlen = recv(m_clnt, buf, sizeof(buf), 0) <= 0) {
+			size_t readlen = 0;
+			if (readlen = recv(m_clnt, buf + index, BUF_SIZE - index, 0) <= 0) {
+				delete[] buf;
 				return -1;
 			}
-			//TODO:处理命令
+			index += readlen;
+			readlen = index;
+			m_pack = CPacket((BYTE*)buf, readlen); // readlen = 解包使用的长度
+			// 解析成功
+			if (readlen > 0) {
+				// mommove相比于memcpy可以安全处理重叠区域
+				// 将没有使用的空间移动到buf前端，即清除使用的空间
+				if(index - readlen > 0)
+					memmove(buf, buf + readlen, index - readlen);
+				index -= readlen;
+				return m_pack.sCmd;
+			}
+			// 超出缓冲区
+			if (index >= BUF_SIZE) {
+				delete[] buf;
+				return -1;
+			}
 		}
-		return 0;
+		
 	}
 
 	bool SendData(const char* pData, int nsize) {
 		return send(m_clnt, pData, nsize, 0) > 0 ? true : false;
 	}
-	
+
 private:
 	SOCKET m_serv, m_clnt;
-
+	CPacket m_pack;
 	CServerSocket& operator=(const CServerSocket& ss) = delete; // 赋值构造
 	CServerSocket(const CServerSocket& ss) = delete; // 拷贝构造
 
 	CServerSocket() {
 		m_clnt = INVALID_SOCKET; // -1
-		if (!InitScokEnv()) { 
-			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK|MB_ICONERROR);
+		if (!InitScokEnv()) {
+			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);
 			exit(0);
 		}
 		m_serv = socket(PF_INET, SOCK_STREAM, 0);
@@ -84,7 +184,7 @@ private:
 		if (WSAStartup(MAKEWORD(1, 1), &data) != 0) // 初始化WinSock所有信息
 			return FALSE;
 		return TRUE;
-	} 
+	}
 };
 
 //extern CServerSocket server; // 声明外部变量（在其它文件定义的）:实现全局
