@@ -78,6 +78,7 @@ public:
 		}
 		nSize = 0;
 	}
+
 	// 封装命令
 	CPacket(WORD cmd, const BYTE* pData, size_t nSize) {
 		sHead = 0xFEFF;
@@ -130,22 +131,6 @@ public:
 	WORD sSum; // 校验和
 	std::string dataPack; // 完整数据包 
 };
-//std::ostream& operator<<(std::ostream& os,CPacket& pack) {
-//	//std::string strOut;
-//	//BYTE* pData = (BYTE*)pack.GetData();
-//	//OutputDebugStringA(pack.GetData());
-//	//size_t nSize = pack.size();
-//	//for (int i = 0; i < nSize; ++i) {
-//	//	char buf[8]{};
-//	//	if (i > 0 && (i % 15) == 0) strOut += "\n";
-//	//	snprintf(buf, sizeof(buf), "%02X ", pData[i] & 0xFF);
-//	//	strOut += buf;
-//	//}
-//	///*strOut += "\n";*/
-//	os << pack.GetData();
-//	return os;
-//}
-
 #pragma pack(pop)
 
 
@@ -229,6 +214,14 @@ public:
 		return send(m_clnt, (const char*)&pack, pack.nLength + 6, 0) > 0 ? true : false;
 	}
 
+	bool GetFilePath(std::string& filepath) {
+		if (m_pack.sCmd != 2) {
+			return false;
+		}
+		filepath = m_pack.strData;
+		return true;
+	}
+
 private:
 	SOCKET m_serv, m_clnt;
 	CPacket m_pack;
@@ -256,6 +249,4 @@ private:
 		return TRUE;
 	}
 };
-
-//extern CServerSocket server; // 声明外部变量（在其它文件定义的）:实现全局
 

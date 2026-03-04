@@ -45,7 +45,65 @@ int GetDriveInfo() {
     CPacket pack(1, (BYTE*)result.c_str(), result.length());
     //Dump((BYTE*)pack.GetData(), pack.size());
     pack.dump();
-    //CServerSocket::getInstance().SendData(pack);
+    CServerSocket::getInstance().SendData(pack);
+    return 0;
+}
+
+// 存储文件信息
+typedef struct fileinfo {
+    fileinfo() { // 构造
+        IsDirectory = -1; // 无效
+        IsInvalid = FALSE; // 合法
+        HasNext = TRUE;
+        memset(fileName, 0, sizeof(fileName));
+    }
+    BOOL IsDirectory; // 是否是目录
+    BOOL IsInvalid; // 是否是非法的 1:非法
+    BOOL HasNext;
+    char fileName[256];
+}FileInfo,*pFileInfo;
+
+#include<io.h>
+// 获取文件信息
+int GetFileInfo() {
+    std::string strPath;
+    if (CServerSocket::getInstance().GetFilePath(strPath) == false) {
+        OutputDebugString(_T("命令错误：不是获取文件列表信息！"));
+        return -1;
+    }
+    if (_chdir(strPath.c_str()) != 0) { // 改变目录失败：目录不存在
+        FileInfo finfo;
+        finfo.IsDirectory = TRUE;
+        finfo.IsInvalid = TRUE;
+        finfo.HasNext = FALSE; 
+        memcpy(finfo.fileName, strPath.c_str(), sizeof(strPath));
+        // 一个一个文件的发，提高用户交互
+        CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
+        CServerSocket::getInstance().SendData(pack);
+        OutputDebugString(_T("无权限访问指定路径"));
+        return -2;
+    }
+    _finddata_t fileData; // 接收第一个匹配文件的详细信息
+    int hfind = 0; // 文件句柄
+    if (hfind = _findfirst("*", &fileData) == -1) {
+        OutputDebugString(_T("指定文件路径不存在"));
+        return -3;
+    }
+    do {
+        FileInfo finfo;
+        finfo.IsDirectory = ((fileData.attrib & _A_SUBDIR) != 0); // 判断是否为文件
+        // fileData.name为260字节，使用sizeof则为固定260，拷贝到finfo.fileName，导致栈溢出
+        // strlen计算的是'\0'之前的实际字节数
+        memcpy(finfo.fileName, fileData.name, strlen(fileData.name)); 
+        CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
+        CServerSocket::getInstance().SendData(pack);
+    } while (_findnext(hfind, &fileData) == 0);
+    // 最后一个文件
+    FileInfo finfo;
+    finfo.HasNext = FALSE;
+    CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
+    CServerSocket::getInstance().SendData(pack);
+    _findclose(hfind);
     return 0;
 }
 
@@ -84,8 +142,15 @@ int main()
             //}  
             //int ret = server.DealCommand(); // 获取命令
 
-            // 文件需求 -》磁盘
-            GetDriveInfo();
+            int cmd = 1;
+            switch (cmd) {
+            case 1:// 文件需求 -》磁盘
+                GetDriveInfo();
+                break;
+            case 2:
+                GetFileInfo();
+            }
+            
         }
     }
     else
