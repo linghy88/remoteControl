@@ -107,6 +107,53 @@ int GetFileInfo() {
     return 0;
 }
 
+// 运行指定文件
+int RunFile() {
+    std::string strPath;
+    CServerSocket::getInstance().GetFilePath(strPath);
+    //调用系统默认程序打开文件 / URL / 目录
+    ShellExecuteA(NULL, NULL, strPath.c_str(), NULL, NULL, SW_SHOWNORMAL); 
+    CPacket pack(3, NULL, 0);
+    CServerSocket::getInstance().SendData(pack);
+    return 0;
+}
+
+// 下载指定文件
+int DownloadFile() {
+    std::string strPath;
+    long long dataSize = 0; // 数据长度
+    CServerSocket::getInstance().GetFilePath(strPath);
+
+    FILE* pFile = NULL;
+    // 打开文件，准备发送到客户端，以读、二进制方式(文本模式不能打开二进制)打开
+    // 有些情况文件打开失败，返回的pFile也不为空，所以使用fopen_s更安全。
+    errno_t err = fopen_s(&pFile, strPath.c_str(), "rb");
+    if (err != 0) { // 打开失败
+        CPacket pack(4, (BYTE*)&dataSize, 8); // 发送空包
+        CServerSocket::getInstance().SendData(pack);
+        return -1;
+    }
+    if (pFile != NULL) {
+        fseek(pFile, 0, SEEK_END); // 文件指针移到末尾
+        dataSize = _ftelli64(pFile); // 从文件开始到文件指针的长度
+        CPacket head(4, (BYTE*)&dataSize, 8);
+        CServerSocket::getInstance().SendData(head); // 发送文件总长度，做进度条
+        fseek(pFile, 0, SEEK_SET); // ！！！重新置为文件开头
+
+        char buf[1024]{};
+        size_t readlen = 0;
+        do {
+            readlen = fread(buf, 1, 1024, pFile);
+            CPacket pack(4, (BYTE*)buf, readlen);
+            CServerSocket::getInstance().SendData(pack);
+        } while (readlen >= 1024); // 只要文件数据<1024，说明后续已经没有数据了
+    }
+    CPacket pack(4, NULL, 0);
+    CServerSocket::getInstance().SendData(pack);
+    fclose(pFile);
+    return 0;
+}
+
 int main()
 {
     int nRetCode = 0;
@@ -149,8 +196,16 @@ int main()
                 break;
             case 2:
                 GetFileInfo();
+                break;
+            case 3:
+                RunFile();
+                break;
+            case 4:
+                DownloadFile();
+                break;
             }
             
+
         }
     }
     else

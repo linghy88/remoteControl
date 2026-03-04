@@ -84,11 +84,16 @@ public:
 		sHead = 0xFEFF;
 		nLength = (DWORD)(nSize + 4); // 加上命令、校验和
 		sCmd = cmd;
-		strData.resize(nSize);
-		memcpy((void*)strData.c_str(), pData, nSize);
+		if (nSize > 0){
+			strData.resize(nSize);
+			memcpy((void*)strData.c_str(), pData, nSize);
+		}
+		else {
+			strData.clear();
+		}
 		sSum = 0;
 		for (int i = 0; i < nSize; ++i) {
-			sSum += pData[i];
+			sSum += pData[i] & 0xFF;
 		}
 	}
 
@@ -214,12 +219,13 @@ public:
 		return send(m_clnt, (const char*)&pack, pack.nLength + 6, 0) > 0 ? true : false;
 	}
 
+	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
-		if (m_pack.sCmd != 2) {
-			return false;
+		if ((m_pack.sCmd == 2) || (m_pack.sCmd == 3) || (m_pack.sCmd == 4)) {
+			filepath = m_pack.strData;
+			return true;
 		}
-		filepath = m_pack.strData;
-		return true;
+		return false;
 	}
 
 private:
