@@ -154,6 +154,101 @@ int DownloadFile() {
     return 0;
 }
 
+int MouseEvent() {
+    MouseEv mouse;
+    if (!CServerSocket::getInstance().GetMouseData(mouse)) {
+        OutputDebugString(_T("获取鼠标信息失败！"));
+        return -1;
+    }
+    DWORD nFlags = 0; 
+     // 低位表示按键
+    switch (mouse.nButton) {
+    case 1: // 左键
+        nFlags = 1;
+        break;
+    case 2: // 右键
+        nFlags = 2;
+        break;
+    case 4: // 齿轮
+        nFlags = 4;
+        break;
+    case 8:  // 移动，无按键
+        nFlags = 8;
+        break;
+    default:
+        break;
+    }
+    // 记录鼠标位置
+    if (nFlags != 8) SetCursorPos(mouse.ptXY.x, mouse.ptXY.y);
+
+    // 高位表示操作,需要使用 | 操作
+    switch (mouse.nAction) {
+    case 1: // 单击
+        nFlags |= 0x10;
+        break;
+    case 2: // 双击
+        nFlags |= 0x20;
+        break;
+    case 4: // 按下
+        nFlags |= 0x40;
+        break;
+    case 8: // 松开
+        nFlags |= 0x80;
+        break;
+    default:
+        break;
+    }
+    switch (nFlags) {
+    case 0x21: // 左键双击
+        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo()); //GetMessageExtraInfo；获取当前键盘鼠标的额外信息
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, GetMessageExtraInfo());
+    case 0x11: // 左键单击
+        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo()); 
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x41: // 左键按下
+        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x81: // 左键松开
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x22: // 右键双击
+        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
+        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
+    case 0x12: // 右键单击
+        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
+        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x42: // 右键按下
+        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x82: // 右键松开
+        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x24: // 中键双击
+        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
+        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
+    case 0x14: // 中键单击
+        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
+        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x44: // 中键按下
+        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x84: // 中键松开
+        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, GetMessageExtraInfo());
+        break;
+    case 0x08: // 移动
+        mouse_event(MOUSEEVENTF_MOVE, mouse.ptXY.x, mouse.ptXY.y, 0, GetMessageExtraInfo());
+        break;
+    default:
+        break;
+    }
+    CPacket pack(5, NULL, 0);
+    CServerSocket::getInstance().SendData(pack); // 发送结束消息给客户端
+    return 0;
+}
+
 int main()
 {
     int nRetCode = 0;
@@ -194,18 +289,19 @@ int main()
             case 1:// 文件需求 -》磁盘
                 GetDriveInfo();
                 break;
-            case 2:
-                GetFileInfo();
+            case 2: // 获取文件信息
+                GetFileInfo(); 
                 break;
-            case 3:
+            case 3: // 执行文件
                 RunFile();
                 break;
-            case 4:
+            case 4: // 下载文件
                 DownloadFile();
                 break;
+            case 5: // 鼠标操作
+                MouseEvent();
+                break;
             }
-            
-
         }
     }
     else

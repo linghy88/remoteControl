@@ -138,7 +138,17 @@ public:
 };
 #pragma pack(pop)
 
-
+typedef struct MouseEvent{
+	MouseEvent() { // 构造
+		nAction = 0;
+		nButton = -1; // 避免默认操作
+		ptXY.x = 0;
+		ptXY.y = 0;
+	}
+	WORD nAction; // 单击、双击、按下、松开
+	WORD nButton; // 左键、右键、齿轮
+	POINT ptXY;
+}MouseEv,*pMouseEv;
 
 class CServerSocket
 {
@@ -218,11 +228,18 @@ public:
 		if (m_clnt == -1) return false;
 		return send(m_clnt, (const char*)&pack, pack.nLength + 6, 0) > 0 ? true : false;
 	}
-
 	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
 		if ((m_pack.sCmd == 2) || (m_pack.sCmd == 3) || (m_pack.sCmd == 4)) {
 			filepath = m_pack.strData;
+			return true;
+		}
+		return false;
+	}
+	// 获取鼠标操作数据
+	bool GetMouseData(MouseEv& mouse) {
+		if (m_pack.sCmd == 5) {
+			memcpy(&mouse, m_pack.strData.c_str(), sizeof(MouseEv)); // 拷贝到
 			return true;
 		}
 		return false;
