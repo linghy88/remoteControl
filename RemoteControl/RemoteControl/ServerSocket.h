@@ -30,7 +30,7 @@ public:
 		return *this;
 	}
 	// 数据解析构造
-	CPacket(const BYTE* pData, size_t& nSize):sHead(0), nLength(0), sCmd(0),sSum(0){
+	CPacket(const BYTE* pData, int& nSize):sHead(0), nLength(0), sCmd(0),sSum(0){
 		int pos = 0;
 		// 包头获取
 		for (; pos < nSize - 1; ++pos) {
@@ -190,11 +190,11 @@ public:
 	int DealCommand() {
 		if (m_clnt == -1) return -1;
 		char* buf = new char[BUF_SIZE];
-		memset(buf, 0, sizeof(buf));
+		memset(buf, 0, BUF_SIZE);
 		size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
-			size_t readlen = 0;
-			if ((readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0)) <= 0) {
+			int readlen = 0;
+			if ((readlen = recv(m_clnt, buf + index, static_cast<int>(BUF_SIZE - index), 0)) <= 0) {
 				delete[] buf;
 				return -1;
 			}
@@ -208,6 +208,7 @@ public:
 				if(index - readlen > 0)
 					memmove(buf, buf + readlen, index - readlen);
 				index -= readlen;
+				delete[] buf;
 				return m_pack.sCmd;
 			}
 			// 超出缓冲区
@@ -216,6 +217,7 @@ public:
 				return -1;
 			}
 		}
+		
 	}
 
 	bool SendData(const char* pData, int nsize) {
