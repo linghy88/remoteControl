@@ -300,13 +300,69 @@ int SendScreen() {
     return 0;
 }
 
+#include"LockInfoDialog.h"
+
+CLockInfoDialog dlg;
+DWORD thread_id;
+void thread_lock(void* arg)
+{
+    thread_id = GetCurrentThreadId(); // 获取线程id赋给全局变量
+    dlg.Create(IDD_DIALOG_INFO, NULL);
+    dlg.ShowWindow(SW_SHOW);
+    ShowCursor(FALSE); // 不展示鼠标
+    // 设置对话框为置顶窗口
+    // wndTopMost：将窗口设为“最顶层窗口”;
+    // SWP_NOSIZE | SWP_NOMOVE：标志位，指定“不修改大小”“不修改位置”
+    dlg.SetWindowPos(&dlg.wndTopMost, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+
+    CRect rect;
+    rect.left = 0;
+    rect.top = 0;
+    rect.right = GetSystemMetrics(SM_CXFULLSCREEN); // 获取屏幕的宽度
+    rect.bottom = GetSystemMetrics(SM_CYFULLSCREEN);
+    TRACE("right = %d bottom:%d\r\n", rect.right, rect.bottom);
+    rect.bottom *= 1.025;
+
+    dlg.MoveWindow(rect); // 移动dlg到rect大小
+    //dlg.GetWindowRect(&rect); // 赋予rect当前dialog大小
+    ClipCursor(rect); // 裁剪鼠标范围为rect大小
+    ::ShowWindow(::FindWindow(_T("Shell_TrayWnd"), NULL), SW_HIDE); // 隐藏主机状态栏
+    MSG msg;
+    // NULL：获取当前线程所有窗口的消息
+    // 0, 0：获取所有类型的消息（无消息范围限制）
+    while (GetMessage(&msg, NULL, 0, 0)) { // 从当前线程的消息队列中获取消息，阻塞式
+        TranslateMessage(&msg); // 翻译消息
+        DispatchMessage(&msg); // 分发消息到对应的窗口过程函数
+        if (msg.message == WM_KEYDOWN) { // 键盘按下
+            // 调试输出：打印消息类型、按键标识、附加参数
+            TRACE("msg:%08x wparam:%08x lparam:%08x\r\n", msg.message, msg.wParam, msg.lParam);
+            if (msg.wParam == 0x1b) // 0x1b:esc
+                break;
+        }
+    }
+    ShowCursor(TRUE);
+    ClipCursor(NULL); //解除鼠标锁定
+    ::ShowWindow(::FindWindow(_T("Shell_TrayWnd"), NULL), SW_SHOW); // 展示状态栏
+    dlg.DestroyWindow();
+    _endthread(); // 结束线程
+}
+
 int LockMachine() 
 {
+    if ((dlg.m_hWnd == NULL) || (dlg.m_hWnd == INVALID_HANDLE_VALUE)) {
+        _beginthread(thread_lock, 0, NULL);
+    }
+    CPacket pack(7, NULL, 0);
+    CServerSocket::getInstance().SendData(pack);
     return 0;
 }
 
 int UnlockMachine()
 {
+    // 线程间传递信息，GetMessage只能获取本线程信息
+    PostThreadMessage(thread_id, WM_KEYDOWN, 0x0000001b, 0x00010001); 
+    CPacket pack(8, NULL, 0);
+    CServerSocket::getInstance().SendData(pack);
     return 0;
 }
 
@@ -345,8 +401,8 @@ int main()
             //}  
             //int ret = server.DealCommand(); // 获取命令
 
-            int cmd = 6;
-            switch (cmd) {
+            int cmd = 7;
+            switch (cmd) {  
             case 1:// 文件需求 -》磁盘
                 GetDriveInfo();
                 break;
@@ -358,8 +414,8 @@ int main()
                 break;
             case 4: // 下载文件
                 DownloadFile();
-                break;
-            case 5: // 鼠标操作
+                break; 
+            case 5: // 鼠标操 作
                 MouseEvent();
                 break;
             case 6: // 发送屏幕内容
@@ -367,11 +423,20 @@ int main()
                 break;
             case 7:
                 LockMachine();
+                Sleep(10);
+                LockMachine();
                 break;
             case 8:
                 UnlockMachine();
                 break;
             }
+            Sleep(5000);
+            UnlockMachine();
+            
+            while ((dlg.m_hWnd != NULL) && (dlg.m_hWnd != INVALID_HANDLE_VALUE)) {
+                Sleep(100);  
+            }
+            TRACE("dlg.hWind:%08x\r\n", dlg.m_hWnd);
         }
     }
     else

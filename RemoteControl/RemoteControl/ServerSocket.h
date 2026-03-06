@@ -216,7 +216,6 @@ public:
 				return -1;
 			}
 		}
-		
 	}
 
 	bool SendData(const char* pData, int nsize) {
