@@ -146,7 +146,7 @@ typedef struct MouseEvent{
 		ptXY.y = 0;
 	}
 	WORD nAction; // 单击、双击、按下、松开
-	WORD nButton; // 左键、右键、齿轮
+	WORD nButton; // 左键、右键、齿轮、移动
 	POINT ptXY;
 }MouseEv,*pMouseEv;
 
