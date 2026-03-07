@@ -34,13 +34,16 @@ public:
 		int pos = 0;
 		// 包头获取
 		for (; pos < nSize - 1; ++pos) {
-			WORD val = (pData[pos] << 8) + pData[pos + 1]; // 大端序
+			//WORD val = (pData[pos] << 8) + pData[pos + 1]; // 大端序
+			WORD val = ((pData[pos + 1]) << 8) + pData[pos]; // 大端序
+			TRACE("pos=%d: pData[pos]=0x%02X, pData[pos+1]=0x%02X, val=0x%04X\n", pos, pData[pos], pData[pos + 1], val);
 			if (val == 0xFEFF) {
 				sHead = val;
 				pos += 2; // 跳过包头的长度，指向下一个数据段
 				break;
 			}	
 		}
+		
 		// 数据包不完整 ：长度 + 命令 + 检验和（数据可能为空，不计算）
 		if (pos + 4 + 2 + 2 > nSize) {
 			nSize = 0;
@@ -66,8 +69,10 @@ public:
 			memcpy((void*)strData.c_str(), (pData + pos), nLength - 4);
 			pos += nLength - 4;
 		}
+		
 		// 和校验
 		sSum = *(WORD*)(pData + pos);
+		pos += 2;
 		WORD sum = 0;
 		for (WORD c : strData) { // 转换为unsigned char
 			sum += c;
@@ -167,11 +172,13 @@ public:
 		serv_adr.sin_addr.s_addr = INADDR_ANY;
 
 		if (bind(m_serv, (sockaddr*)&serv_adr, sizeof(serv_adr)) == -1) {
+			TRACE("bind error\r\n");
 			return false;
 		}
 
 		// 远控只需要一对一
 		if (listen(m_serv, 1) == -1) {
+			TRACE("listen error\r\n");
 			return false;
 		}
 		return true;
@@ -179,10 +186,12 @@ public:
 
 	bool AcceptClient() {
 		sockaddr_in clnt_adr;
+		memset(&clnt_adr, 0, sizeof(clnt_adr));
 		int addrlen = sizeof(clnt_adr);
-		if (m_clnt = accept(m_serv, (sockaddr*)&clnt_adr, &addrlen)) {
+		if ((m_clnt = accept(m_serv, (sockaddr*)&clnt_adr, &addrlen))<0) {
 			return false;
 		}
+		TRACE("新用户加入：%d\r\n", m_clnt);
 		return true;
 	}
 
@@ -217,7 +226,6 @@ public:
 				return -1;
 			}
 		}
-		
 	}
 
 	bool SendData(const char* pData, int nsize) {
@@ -225,9 +233,9 @@ public:
 		return send(m_clnt, pData, nsize, 0) > 0 ? true : false;
 	}
 
-	bool SendData(const CPacket& pack) {
+	bool SendData(CPacket& pack) {
 		if (m_clnt == -1) return false;
-		return send(m_clnt, (const char*)&pack, pack.nLength + 6, 0) > 0 ? true : false;
+		return send(m_clnt, pack.GetData(), pack.nLength + 6, 0) > 0 ? true : false;
 	}
 	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
@@ -244,6 +252,14 @@ public:
 			return true;
 		}
 		return false;
+	}
+	const CPacket& GetCpacket() {
+		return m_pack;
+	}
+	void CloseClient() {
+		TRACE("用户断开：%d\r\n", m_clnt);
+		closesocket(m_clnt);
+		m_clnt = INVALID_SOCKET;
 	}
 
 private:

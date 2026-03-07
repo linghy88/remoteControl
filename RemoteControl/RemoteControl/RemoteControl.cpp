@@ -366,6 +366,51 @@ int UnlockMachine()
     return 0;
 }
 
+int TestConn()
+{
+    CPacket pack(2001, NULL, 0);
+    CServerSocket::getInstance().SendData(pack);
+    TRACE("服务端接收成功\r\n");
+    return 0;
+}
+
+int ExcuteCmd(int cmd)
+{
+    int ret = 0;
+    switch (cmd) {
+    case 1:// 文件需求 -》磁盘
+        ret = GetDriveInfo();
+        break;
+    case 2: // 获取文件信息
+        ret = GetFileInfo();
+        break;
+    case 3: // 执行文件
+        ret = RunFile();
+        break;
+    case 4: // 下载文件
+        ret = DownloadFile();
+        break;
+    case 5: // 鼠标操 作
+        ret = MouseEvent();
+        break;
+    case 6: // 发送屏幕内容
+        ret = SendScreen();
+        break;
+    case 7: // 锁机
+        ret = LockMachine();
+        break;
+    case 8: // 解锁
+        ret = UnlockMachine();
+        break;
+    case 2001: // 解锁
+        ret = TestConn();
+        break;
+    default:
+        break;
+    }
+    return ret;
+}
+
 int main()
 {
     int nRetCode = 0;
@@ -384,59 +429,31 @@ int main()
         }
         else
         {
-            //CServerSocket& server = CServerSocket::getInstance();
-            //int count = 0;
-            //
-            //if (server.InitScoket() == false) {
-            //    MessageBox(NULL, _T("网络初始化失败，请检查网络状态！"), _T("错误"), MB_OK | MB_ICONERROR);
-            //    exit(0);
-            //}
-            //while (server.AcceptClient() == false) {
-            //    if (count == 3) {
-            //        MessageBox(NULL, _T("多次接入用户失败，结束程序！"), _T("错误"), MB_OK | MB_ICONERROR);
-            //        exit(0);
-            //    }
-            //    MessageBox(NULL, _T("接入用户失败,自动尝试！"), _T("错误"), MB_OK | MB_ICONERROR);
-            //    count++;
-            //}  
-            //int ret = server.DealCommand(); // 获取命令
-
-            int cmd = 7;
-            switch (cmd) {  
-            case 1:// 文件需求 -》磁盘
-                GetDriveInfo();
-                break;
-            case 2: // 获取文件信息
-                GetFileInfo(); 
-                break;
-            case 3: // 执行文件
-                RunFile();
-                break;
-            case 4: // 下载文件
-                DownloadFile();
-                break; 
-            case 5: // 鼠标操 作
-                MouseEvent();
-                break;
-            case 6: // 发送屏幕内容
-                SendScreen();
-                break;
-            case 7:
-                LockMachine();
-                Sleep(10);
-                LockMachine();
-                break;
-            case 8:
-                UnlockMachine();
-                break;
-            }
-            Sleep(5000);
-            UnlockMachine();
+            CServerSocket& server = CServerSocket::getInstance();
+            int count = 0;
             
-            while ((dlg.m_hWnd != NULL) && (dlg.m_hWnd != INVALID_HANDLE_VALUE)) {
-                Sleep(100);  
+            if (server.InitScoket() == false) {
+                MessageBox(NULL, _T("网络初始化失败，请检查网络状态！"), _T("错误"), MB_OK | MB_ICONERROR);
+                exit(0);
             }
-            TRACE("dlg.hWind:%08x\r\n", dlg.m_hWnd);
+            while (true) {
+                while (server.AcceptClient() == false) {
+                    if (count == 3) {
+                        MessageBox(NULL, _T("多次接入用户失败，结束程序！"), _T("错误"), MB_OK | MB_ICONERROR);
+                        exit(0);
+                    }
+                    MessageBox(NULL, _T("接入用户失败,自动尝试！"), _T("错误"), MB_OK | MB_ICONERROR);
+                    count++;
+                }
+                int cmd = server.DealCommand(); // 获取命令
+                TRACE("DealCommand:cmd = %d\r\n", cmd);
+                if (cmd > 0) {
+                    int res = ExcuteCmd(cmd);
+                    if (res != 0)
+                        TRACE("执行命令失败,cmd=%d errno=%d\r\n", server.GetCpacket().sCmd, res);
+                }
+                server.CloseClient(); // 关闭客户端套接字，实现短连接
+            }
         }
     }
     else

@@ -2,6 +2,7 @@
 #include "pch.h"
 #include "framework.h"
 #include <string>
+#include <vector>
 
 #pragma pack(push)
 #pragma pack(1)
@@ -30,10 +31,10 @@ public:
 
 	// 数据解析构造
 	CPacket(const BYTE* pData, size_t& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0) {
-		int pos = 0;
+		size_t pos = 0;
 		// 包头获取
 		for (; pos < nSize - 1; ++pos) {
-			WORD val = (pData[pos] << 8) + pData[pos + 1]; // 大端序
+			WORD val = (pData[pos + 1] << 8) + pData[pos]; // 大端序
 			if (val == 0xFEFF) {
 				sHead = val;
 				pos += 2; // 跳过包头的长度，指向下一个数据段
@@ -67,6 +68,7 @@ public:
 		}
 		// 和校验
 		sSum = *(WORD*)(pData + pos);
+		pos += 2;
 		WORD sum = 0;
 		for (WORD c : strData) { // 转换为unsigned char
 			sum += c;
@@ -150,21 +152,7 @@ typedef struct MouseEvent {
 }MouseEv, * pMouseEv;
 
 // 将wsa错误码转换为字符串信息
-std::string GetErrorInfo(int wsaErrorCode)
-{
-	std::string strInfo;
-	LPVOID lpMsgBuf = NULL;
-	FormatMessage(
-		FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER,
-		NULL,
-		wsaErrorCode,
-		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
-		(LPTSTR)&lpMsgBuf, NULL, 0
-	);
-	strInfo = (char*)lpMsgBuf;
-	LocalFree(lpMsgBuf); // 释放系统分配的
-	return strInfo;
-}
+std::string GetErrorInfo(int wsaErrorCode);
 
 class CClientSocket
 {
@@ -176,6 +164,8 @@ public:
 		return m_instance;
 	}
 	bool InitScoket(const std::string& strIpAddress) {
+		if (m_clnt != INVALID_SOCKET) CloseSock();
+		m_clnt = socket(PF_INET, SOCK_STREAM, 0);
 		sockaddr_in serv_adr;
 		memset(&serv_adr, 0, sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
@@ -186,8 +176,8 @@ public:
 			return false;
 		}
 		if (connect(m_clnt, (sockaddr*)&serv_adr, sizeof(serv_adr)) != 0) {
-			AfxMessageBox("连接失败");
 			TRACE("连接失败，%d %s\r\n", WSAGetLastError(), GetErrorInfo(WSAGetLastError()).c_str());
+			AfxMessageBox("连接失败");
 			return false;
 		}
 		return true;
@@ -196,13 +186,16 @@ public:
 #define BUF_SIZE 4096
 	int DealCommand() {
 		if (m_clnt == -1) return -1;
-		char* buf = new char[BUF_SIZE];
-		memset(buf, 0, sizeof(buf));
+		char* buf = m_buffer.data();
+		if (buf == NULL) {
+			TRACE("内存不足\r\n");
+			return -2;
+		}
+		memset(buf, 0, BUF_SIZE);
 		size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
 			size_t readlen = 0;
 			if ((readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0)) <= 0) {
-				delete[] buf;
 				return -1;
 			}
 			index += readlen;
@@ -219,7 +212,6 @@ public:
 			}
 			// 超出缓冲区
 			if (index >= BUF_SIZE) {
-				delete[] buf;
 				return -1;
 			}
 		}
@@ -230,9 +222,9 @@ public:
 		return send(m_clnt, pData, nsize, 0) > 0 ? true : false;
 	}
 
-	bool SendData(const CPacket& pack) {
+	bool SendData(CPacket& pack) {
 		if (m_clnt == -1) return false;
-		return send(m_clnt, (const char*)&pack, pack.nLength + 6, 0) > 0 ? true : false;
+		return send(m_clnt, pack.GetData(), pack.nLength + 6, 0) > 0 ? true : false;
 	}
 	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
@@ -250,10 +242,19 @@ public:
 		}
 		return false;
 	}
+	const CPacket& GetCpacket()
+	{
+		return m_pack;
+	}
+	void CloseSock() {
+		closesocket(m_clnt);
+		m_clnt = INVALID_SOCKET;
+	}
 
 private:
 	SOCKET m_clnt;
 	CPacket m_pack;
+	std::vector<char> m_buffer;
 	CClientSocket& operator=(const CClientSocket& ss) = delete; // 赋值构造
 	CClientSocket(const CClientSocket& ss) = delete; // 拷贝构造
 
@@ -262,7 +263,7 @@ private:
 			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);
 			exit(0);
 		}
-		m_clnt = socket(PF_INET, SOCK_STREAM, 0);
+		m_buffer.resize(BUF_SIZE);
 	}
 
 	~CClientSocket() {
@@ -277,4 +278,3 @@ private:
 		return TRUE;
 	}
 };
-

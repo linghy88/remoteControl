@@ -66,6 +66,7 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_WM_SYSCOMMAND()
 	ON_WM_PAINT()
 	ON_WM_QUERYDRAGICON()
+	ON_BN_CLICKED(BtnTestConn, &CRemoteClientDlg::OnBnClickedBtntestconn)
 END_MESSAGE_MAP()
 
 
@@ -154,3 +155,18 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 	return static_cast<HCURSOR>(m_hIcon);
 }
 
+
+void CRemoteClientDlg::OnBnClickedBtntestconn()
+{
+	if (!CClientSocket::getInstance().InitScoket("127.0.0.1")) {
+		return;
+	}
+	CPacket pack(2001, NULL, 0);
+	pack.dump();
+	if (!CClientSocket::getInstance().SendData(pack)) {
+		TRACE("发送失败%d\r\n",__LINE__);
+	}
+	CClientSocket::getInstance().DealCommand();
+	TRACE("ack:cmd = %d\r\n", CClientSocket::getInstance().GetCpacket().sCmd);
+	CClientSocket::getInstance().CloseSock();
+}
