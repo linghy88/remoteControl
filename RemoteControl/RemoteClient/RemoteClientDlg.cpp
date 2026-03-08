@@ -53,6 +53,8 @@ END_MESSAGE_MAP()
 
 CRemoteClientDlg::CRemoteClientDlg(CWnd* pParent /*=nullptr*/)
 	: CDialogEx(IDD_REMOTECLIENT_DIALOG, pParent)
+	, m_serv_address(0)
+	, m_port(_T(""))
 {
 	m_hIcon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
 }
@@ -60,6 +62,9 @@ CRemoteClientDlg::CRemoteClientDlg(CWnd* pParent /*=nullptr*/)
 void CRemoteClientDlg::DoDataExchange(CDataExchange* pDX)
 {
 	CDialogEx::DoDataExchange(pDX);
+	DDX_IPAddress(pDX, IDC_IPADDRESS_SERV, m_serv_address);
+	DDX_Text(pDX, IDC_EDIT_PORT, m_port);
+	DDX_Control(pDX, IDC_TREE_DIR, m_tree);
 }
 
 BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
@@ -67,6 +72,7 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_WM_PAINT()
 	ON_WM_QUERYDRAGICON()
 	ON_BN_CLICKED(BtnTestConn, &CRemoteClientDlg::OnBnClickedBtntestconn)
+	ON_BN_CLICKED(IDC_BTN_FILEINFO, &CRemoteClientDlg::OnBnClickedBtnFileinfo)
 END_MESSAGE_MAP()
 
 
@@ -101,7 +107,9 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	SetIcon(m_hIcon, TRUE);			// 设置大图标
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
-	// TODO: 在此添加额外的初始化代码
+	m_serv_address = 0x7F000001;
+	m_port = "8889";
+	UpdateData(false); // 变量流到控件
 
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
@@ -155,18 +163,48 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 	return static_cast<HCURSOR>(m_hIcon);
 }
 
-
-void CRemoteClientDlg::OnBnClickedBtntestconn()
+int CRemoteClientDlg::SendCommandPack(int nCmd, BYTE* pData, size_t nLength)
 {
-	if (!CClientSocket::getInstance().InitScoket("127.0.0.1")) {
-		return;
+	UpdateData(); // 将控件数据流向绑定的变量，如下两个
+	if (!CClientSocket::getInstance().InitScoket(m_serv_address, atoi((LPCTSTR)m_port))) {
+		return -1;
 	}
-	CPacket pack(2001, NULL, 0);
-	pack.dump();
+	CPacket pack(nCmd, pData, nLength);
+	//pack.dump();
 	if (!CClientSocket::getInstance().SendData(pack)) {
-		TRACE("发送失败%d\r\n",__LINE__);
+		TRACE("发送失败%d\r\n", __LINE__);
+		return -1;
 	}
 	CClientSocket::getInstance().DealCommand();
 	TRACE("ack:cmd = %d\r\n", CClientSocket::getInstance().GetCpacket().sCmd);
 	CClientSocket::getInstance().CloseSock();
+	return 0;
+}
+
+// 连接测试
+void CRemoteClientDlg::OnBnClickedBtntestconn()
+{
+	int ret = SendCommandPack(2001);
+}
+
+// 获取磁盘分区信息
+void CRemoteClientDlg::OnBnClickedBtnFileinfo()
+{
+	int ret = SendCommandPack(1);
+	if (ret < 0) {
+		AfxMessageBox("发送命令包失败");
+	}
+	CClientSocket& pClient = CClientSocket::getInstance();
+	std::string drivers = pClient.GetCpacket().strData;
+	std::string dr;
+	m_tree.DeleteAllItems(); // 先清空
+	for (auto c : drivers) {
+		if (c == ',') {
+			dr += ":"; // 磁盘下面以“:”结束
+			m_tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST); // 追加到根目录的最后
+			dr.clear();
+			continue;
+		}
+		dr += c;
+	}
 }

@@ -163,14 +163,15 @@ public:
 		static CClientSocket m_instance; // c++11之后，静态变量是线程安全的
 		return m_instance;
 	}
-	bool InitScoket(const std::string& strIpAddress) {
+	bool InitScoket(int nIP,int nPort) {
 		if (m_clnt != INVALID_SOCKET) CloseSock();
 		m_clnt = socket(PF_INET, SOCK_STREAM, 0);
 		sockaddr_in serv_adr;
 		memset(&serv_adr, 0, sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
-		serv_adr.sin_port = htons(8889);
-		serv_adr.sin_addr.s_addr = inet_addr(strIpAddress.c_str());
+		serv_adr.sin_port = htons(nPort);
+		//serv_adr.sin_addr.s_addr = inet_addr("127.0.0.1");
+		serv_adr.sin_addr.s_addr = htonl(nIP);
 		if (serv_adr.sin_addr.s_addr == INADDR_NONE) {
 			AfxMessageBox("指定的IP不存在");
 			return false;
@@ -222,10 +223,12 @@ public:
 		return send(m_clnt, pData, nsize, 0) > 0 ? true : false;
 	}
 
+	
 	bool SendData(CPacket& pack) {
 		if (m_clnt == -1) return false;
 		return send(m_clnt, pack.GetData(), pack.nLength + 6, 0) > 0 ? true : false;
 	}
+
 	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
 		if ((m_pack.sCmd == 2) || (m_pack.sCmd == 3) || (m_pack.sCmd == 4)) {

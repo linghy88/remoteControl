@@ -31,7 +31,11 @@ protected:
 	afx_msg void OnPaint();
 	afx_msg HCURSOR OnQueryDragIcon();
 	DECLARE_MESSAGE_MAP()
+	int SendCommandPack(int nCmd, BYTE* pData = nullptr, size_t nLength = 0);
 public:
-	afx_msg void OnBnClickedOk();
 	afx_msg void OnBnClickedBtntestconn();
+	DWORD m_serv_address;
+	CString m_port;
+	afx_msg void OnBnClickedBtnFileinfo();
+	CTreeCtrl m_tree;
 };

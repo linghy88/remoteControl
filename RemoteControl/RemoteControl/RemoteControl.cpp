@@ -36,10 +36,9 @@ int GetDriveInfo() {
     std::string result;
     for (int i = 1; i <= 26; ++i) {
         if (_chdrive(i) == 0) { // 检查分区是否存在
-            if(result.size()>0)
-                result += ',';
+            //if(result.size()>0) 
             result += 'A' + i - 1;
-            
+            result += ',';
         }
     }
     CPacket pack(1, (BYTE*)result.c_str(), result.length());
