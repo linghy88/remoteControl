@@ -43,16 +43,20 @@ public:
 	afx_msg void OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
 private:
 	// 1:磁盘 2:文件信息 3:执行文件 4;下载文件 5:鼠标操作 6:发送屏幕
-	// 7:锁机 8:解锁
+	// 7:锁机 8:解锁 9:删除文件
 	// 返回值是cmd，-1:错误
 	int SendCommandPack(int nCmd, bool isAutoClose = true, BYTE* pData = nullptr, size_t nLength = 0);
 	// 获取树目录的路径
 	CString GetPath(HTREEITEM hTree);
 	void DeleteAllChildren(HTREEITEM hTree);
-	void LoadFileInfo();
+	void LoadFileInfo(); // 重新加载文件信息
+	void LoadCurrentFileInfo(); // 加载当前文件信息
 public:
 	afx_msg void OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
 	// 显示文件
 	CListCtrl m_list;
 	afx_msg void OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult);
+	afx_msg void OnDownloadFile();
+	afx_msg void OnDeleteFile();
+	afx_msg void OnOpenFiel();
 };

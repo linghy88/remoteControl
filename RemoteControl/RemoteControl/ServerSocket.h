@@ -254,7 +254,7 @@ public:
 	}
 	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
-		if ((m_pack.sCmd == 2) || (m_pack.sCmd == 3) || (m_pack.sCmd == 4)) {
+		if ((m_pack.sCmd == 2) || (m_pack.sCmd == 3) || (m_pack.sCmd == 4 || (m_pack.sCmd == 9))) {
 			filepath = m_pack.strData;
 			return true;
 		}

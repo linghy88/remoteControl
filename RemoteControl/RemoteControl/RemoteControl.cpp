@@ -49,6 +49,7 @@ int GetDriveInfo() {
 }
 
 #include<io.h>
+#include <string>
 // 获取文件信息
 int GetFileInfo() {
     std::string strPath;
@@ -101,7 +102,15 @@ int RunFile() {
     std::string strPath;
     CServerSocket::getInstance().GetFilePath(strPath);
     //调用系统默认程序打开文件 / URL / 目录
-    ShellExecuteA(NULL, NULL, strPath.c_str(), NULL, NULL, SW_SHOWNORMAL); 
+    INT_PTR nRet = (INT_PTR)ShellExecuteA(NULL, NULL, strPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
+    if (nRet <= 32) {
+        // 解析失败原因（可选，便于调试）
+        std::string errMsg = "错误：打开文件失败，错误码=" + std::to_string(nRet);
+        OutputDebugStringA(errMsg.c_str());
+
+        // 根据错误码返回不同值（便于定位问题）
+        return (int)nRet; // 失败码：2=文件未找到，3=路径未找到，5=权限拒绝等
+    }
     CPacket pack(3, NULL, 0);
     CServerSocket::getInstance().SendData(pack);
     return 0;
@@ -355,6 +364,16 @@ int UnlockMachine()
     return 0;
 }
 
+int DeleteLocalFile()
+{
+    std::string filePath;
+    CServerSocket::getInstance().GetFilePath(filePath);
+    DeleteFile((LPCSTR)filePath.c_str());
+    CPacket pack(9, NULL, 0);
+    CServerSocket::getInstance().SendData(pack);
+    return 0;
+}
+
 int TestConn()
 {
     CPacket pack(2001, NULL, 0);
@@ -391,6 +410,8 @@ int ExcuteCmd(int cmd)
     case 8: // 解锁
         ret = UnlockMachine();
         break;
+    case 9:
+        ret = DeleteLocalFile();
     case 2001: // 解锁
         ret = TestConn();
         break;

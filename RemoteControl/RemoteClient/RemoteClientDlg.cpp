@@ -21,15 +21,15 @@ class CAboutDlg : public CDialogEx
 public:
 	CAboutDlg();
 
-// 对话框数据
+	// 对话框数据
 #ifdef AFX_DESIGN_TIME
 	enum { IDD = IDD_ABOUTBOX };
 #endif
 
-	protected:
+protected:
 	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV 支持
 
-// 实现
+	// 实现
 protected:
 	DECLARE_MESSAGE_MAP()
 };
@@ -77,6 +77,9 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_NOTIFY(NM_DBLCLK, IDC_TREE_DIR, &CRemoteClientDlg::OnNMDblclkTreeDir)
 	ON_NOTIFY(NM_CLICK, IDC_TREE_DIR, &CRemoteClientDlg::OnNMClickTreeDir)
 	ON_NOTIFY(NM_RCLICK, IDC_LIST_FILE, &CRemoteClientDlg::OnNMRClickListFile)
+	ON_COMMAND(ID_DOWNLOAD_FILE, &CRemoteClientDlg::OnDownloadFile)
+	ON_COMMAND(ID_DELETE_FILE, &CRemoteClientDlg::OnDeleteFile)
+	ON_COMMAND(ID_OPEN_FIEL, &CRemoteClientDlg::OnOpenFiel)
 END_MESSAGE_MAP()
 
 
@@ -175,13 +178,14 @@ int CRemoteClientDlg::SendCommandPack(int nCmd, bool isAutoClose, BYTE* pData, s
 	}
 	CPacket pack(nCmd, pData, nLength);
 	//pack.dump();
+	TRACE("%s\r\n", pack.strData.c_str());
 	if (!CClientSocket::getInstance().SendData(pack)) {
 		TRACE("发送失败%d\r\n", __LINE__);
 		return -1;
 	}
 	CClientSocket::getInstance().DealCommand();
 	TRACE("ack:cmd = %d\r\n", CClientSocket::getInstance().GetCpacket().sCmd);
-	if(isAutoClose)
+	if (isAutoClose)
 		CClientSocket::getInstance().CloseSock();
 	return 0;
 }
@@ -207,7 +211,7 @@ void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 		if (c == ',') {
 			dr += ":"; // 磁盘下面以“:”结束
 			HTREEITEM hTemp = m_tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST); // 追加到根目录的最后
-			m_tree.InsertItem(0, hTemp, TVI_LAST); // 添加一个空目录在下面
+			m_tree.InsertItem(NULL, hTemp, TVI_LAST); // 添加一个空目录在下面
 			dr.clear();
 			continue;
 		}
@@ -221,7 +225,7 @@ CString CRemoteClientDlg::GetPath(HTREEITEM hTree)
 	CString strRet, strTmp;
 	do { // 从目录最里层开始向外遍历
 		strTmp = m_tree.GetItemText(hTree); // 获取里层文件:"1" -> "2"
-		strRet = strTmp + "//" + strRet; // "1\\" -> "2\\1\\"
+		strRet = strTmp + "\\" + strRet; // "1\\" -> "2\\1\\"
 		hTree = m_tree.GetParentItem(hTree); // 转到父节点
 	} while (hTree);
 	return strRet;
@@ -266,9 +270,32 @@ void CRemoteClientDlg::LoadFileInfo()
 				continue;
 			}
 			HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, hTreeSelect, TVI_LAST);
-			m_tree.InsertItem(0, hTemp, TVI_LAST);
+			m_tree.InsertItem(NULL, hTemp, TVI_LAST);
 		}
 		else { // 文件
+			m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
+		}
+		int cmd = CClientSocket::getInstance().DealCommand(); // 再次接收下一个数据
+		TRACE("ack:%d\r\n,", cmd);
+		if (cmd < 0) return;
+		pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.c_str(); // 更新pInfo
+	}
+	CClientSocket::getInstance().CloseSock();
+}
+
+void CRemoteClientDlg::LoadCurrentFileInfo()
+{
+	HTREEITEM hTree = m_tree.GetSelectedItem(); // 获取当前文件夹item
+	CString strPath = GetPath(hTree);
+	m_list.DeleteAllItems();
+
+	// 获取文件信息
+	int ret = SendCommandPack(2, false, (BYTE*)(LPCTSTR)strPath, strPath.GetLength());
+	if (ret < 0) return;
+	pFileInfo pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.data(); // 拿到服务端返回的数据
+	while (pInfo->IsValid) { // 是否为有效文件
+		TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
+		if (!pInfo->IsDirectory) {
 			m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
 		}
 		int cmd = CClientSocket::getInstance().DealCommand(); // 再次接收下一个数据
@@ -296,11 +323,11 @@ void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult)
 {
 	LPNMITEMACTIVATE pNMItemActivate = reinterpret_cast<LPNMITEMACTIVATE>(pNMHDR);
 	*pResult = 0;
-	CPoint ptMouse,ptList;
-	GetCursorPos(&ptMouse);
+	CPoint ptMouse, ptList;
+	GetCursorPos(&ptMouse); // 获取鼠标当前的屏幕坐标
 	ptList = ptMouse;
 	m_list.ScreenToClient(&ptList); // 转换为客户端坐标
-	int ListSelected = m_list.HitTest(ptList);
+	int ListSelected = m_list.HitTest(ptList); // 检测鼠标坐标是否落在 m_list 的有效列表项上
 	if (ListSelected < 0) return;
 	CMenu menu;
 	menu.LoadMenu(IDR_MENU_RCLICK);
@@ -308,5 +335,89 @@ void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult)
 	if (pPup) {
 		// 使用原始坐标
 		pPup->TrackPopupMenu(TPM_LEFTALIGN | TPM_RIGHTBUTTON, ptMouse.x, ptMouse.y, this);
+	}
+}
+
+void CRemoteClientDlg::OnDownloadFile()
+{
+	int mark = m_list.GetSelectionMark();
+	CString strFile = m_list.GetItemText(mark, 0);
+	// 打开文件选择对话框
+	CFileDialog dlg(TRUE, "*", strFile, OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, NULL, this);
+	if (dlg.DoModal() != IDOK)return; // 用户没有选择文件，直接返回
+
+	CClientSocket& client = CClientSocket::getInstance();
+	FILE* pFile = NULL;
+	do{
+		errno_t err = fopen_s(&pFile, dlg.GetPathName(), "wb+");
+		if (err != 0) {
+			AfxMessageBox("打开文件失败");
+			break;
+		}
+
+		HTREEITEM selectItem = m_tree.GetSelectedItem();
+		CString strPath = GetPath(selectItem); // 获取目录路径
+		CString filePath = strPath + strFile;
+		TRACE("%s\r\n", (LPCSTR)filePath);
+		int ret = SendCommandPack(4, false, (BYTE*)(LPCSTR)filePath, filePath.GetLength());
+		if (ret < 0) {
+			TRACE("ret = %d\r\n", ret);
+			AfxMessageBox("下载文件失败");
+			break;
+		}
+
+		long long nLength = *(long long*)client.GetCpacket().strData.c_str(); // 获取长度
+		if (nLength == 0) {
+			AfxMessageBox("文件下载失败或者文件为空");
+			break;
+		}
+		long long count = 0;
+
+		do {
+			ret = client.DealCommand();
+			if (ret < 0) {
+				TRACE("ret = %d\r\n", ret);
+				AfxMessageBox("处理文件数据失败");
+				fclose(pFile);
+				client.CloseSock();
+				return;
+			}
+			// 写入文件
+			size_t wLen = fwrite(client.GetCpacket().strData.c_str(), 1, client.GetCpacket().strData.size(), pFile);
+			count += (long long)wLen;
+		} while (count < nLength);
+	}while (0);
+	if (pFile) {
+		fclose(pFile);
+	}
+	client.CloseSock();
+}
+
+void CRemoteClientDlg::OnDeleteFile()
+{
+	HTREEITEM hSelected = m_tree.GetSelectedItem();
+	CString strPath = GetPath(hSelected);
+	int mark = m_list.GetSelectionMark();
+	CString strFile = m_list.GetItemText(mark, 0);
+	strPath += strFile;
+	CPacket pack(9, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	int ret = SendCommandPack(9, true, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	if (ret < 0) {
+		TRACE("ret = %d\r\n", ret);
+		AfxMessageBox("删除文件失败");
+	}
+	LoadCurrentFileInfo(); // 重新加载文件
+}
+
+void CRemoteClientDlg::OnOpenFiel()
+{
+	HTREEITEM hSelected = m_tree.GetSelectedItem();
+	CString strPath = GetPath(hSelected); // 获取路径
+	int mark = m_list.GetSelectionMark();
+	CString strFile = m_list.GetItemText(mark, 0); // 获取文件名
+	strPath += strFile;
+	int ret = SendCommandPack(3, true, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	if (ret < 0) {
+		AfxMessageBox("打开文件失败");
 	}
 }

@@ -7,8 +7,8 @@
 #define IDS_ABOUTBOX                    101
 #define IDD_REMOTECLIENT_DIALOG         102
 #define IDR_MAINFRAME                   128
-#define IDR_MENU1                       130
 #define IDR_MENU_RCLICK                 130
+#define IDR_MENU1                       131
 #define BtnTestConn                     1000
 #define IDC_IPADDRESS_SERV              1001
 #define IDC_EDIT_PORT                   1002
@@ -29,7 +29,7 @@
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        131
+#define _APS_NEXT_RESOURCE_VALUE        132
 #define _APS_NEXT_COMMAND_VALUE         32778
 #define _APS_NEXT_CONTROL_VALUE         1006
 #define _APS_NEXT_SYMED_VALUE           101

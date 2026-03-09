@@ -87,14 +87,14 @@ public:
 		sCmd = cmd;
 		if (nSize > 0) {
 			strData.resize(nSize);
-			memcpy((void*)strData.c_str(), pData, nSize);
+			memcpy((void*)strData.data(), pData, nSize);
 		}
 		else {
 			strData.clear();
 		}
 		sSum = 0;
-		for (int i = 0; i < nSize; ++i) {
-			sSum += pData[i] & 0xFF;
+		for (size_t i = 0; i < nSize; ++i) {
+			sSum += (pData[i] & 0xFF);
 		}
 	}
 
@@ -206,7 +206,7 @@ public:
 			TRACE("内存不足\r\n");
 			return -2;
 		}
-		memset(buf, 0, BUF_SIZE);
+		memset(buf, 0, sizeof(buf));
 		size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
 			int readlen = 0;
