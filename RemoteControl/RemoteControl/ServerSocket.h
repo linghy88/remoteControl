@@ -3,6 +3,7 @@
 // 基本功能头文件，比如：winsock2.h
 #include "pch.h" 
 #include "framework.h"
+#include <vector>
 
 // 封装套接字相关功能
 
@@ -54,7 +55,7 @@ public:
 		pos += 4; // 跳过长度字节
 
 		// 包未完全收到，比如缓冲区太小
-		if (nLength + pos > nSize) {
+		if (nLength + pos > (unsigned int)nSize) {
 			nSize = 0;
 			return;
 		}
@@ -74,8 +75,8 @@ public:
 		sSum = *(WORD*)(pData + pos);
 		pos += 2;
 		WORD sum = 0;
-		for (WORD c : strData) { // 转换为unsigned char
-			sum += c;
+		for (char c : strData) { 
+			sum += (c & 0xFF);
 		}
 		if (sum == sSum) {
 			nSize = pos; // 已经用掉的长度
@@ -155,6 +156,20 @@ typedef struct MouseEvent{
 	POINT ptXY;
 }MouseEv,*pMouseEv;
 
+// 存储文件信息
+typedef struct fileinfo {
+	fileinfo() { // 构造
+		IsDirectory = -1; // 无效
+		IsValid = FALSE; // 非法
+		HasNext = TRUE;
+		memset(fileName, 0, sizeof(fileName));
+	}
+	BOOL IsDirectory; // 是否是目录
+	BOOL IsValid; // 是否是合法的
+	BOOL HasNext;
+	char fileName[256];
+}FileInfo, * pFileInfo;
+
 class CServerSocket
 {
 public:
@@ -208,7 +223,7 @@ public:
 				return -1;
 			}
 			index += readlen;
-			readlen = index;
+			readlen = (int)index;
 			m_pack = CPacket((BYTE*)buf, readlen); // readlen = 解包使用的长度
 			// 解析成功
 			if (readlen > 0) {
@@ -265,6 +280,7 @@ public:
 private:
 	SOCKET m_serv, m_clnt;
 	CPacket m_pack;
+	std::vector<char> m_buffer;
 	CServerSocket& operator=(const CServerSocket& ss) = delete; // 赋值构造
 	CServerSocket(const CServerSocket& ss) = delete; // 拷贝构造
 

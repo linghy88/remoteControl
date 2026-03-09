@@ -30,8 +30,8 @@ public:
 	}
 
 	// 数据解析构造
-	CPacket(const BYTE* pData, size_t& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0) {
-		size_t pos = 0;
+	CPacket(const BYTE* pData, int& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0) {
+		int pos = 0;
 		// 包头获取
 		for (; pos < nSize - 1; ++pos) {
 			WORD val = (pData[pos + 1] << 8) + pData[pos]; // 大端序
@@ -51,7 +51,7 @@ public:
 		pos += 4; // 跳过长度字节
 
 		// 包未完全收到，比如缓冲区太小
-		if (nLength + pos > nSize) {
+		if (nLength + pos > (unsigned int)nSize) {
 			nSize = 0;
 			return;
 		}
@@ -70,8 +70,8 @@ public:
 		sSum = *(WORD*)(pData + pos);
 		pos += 2;
 		WORD sum = 0;
-		for (WORD c : strData) { // 转换为unsigned char
-			sum += c;
+		for (char c : strData) { // 转换为char
+			sum += (c & 0xFF);
 		}
 		if (sum == sSum) {
 			nSize = pos; // 已经用掉的长度
@@ -151,6 +151,20 @@ typedef struct MouseEvent {
 	POINT ptXY;
 }MouseEv, * pMouseEv;
 
+// 存储文件信息
+typedef struct fileinfo {
+	fileinfo() { // 构造
+		IsDirectory = -1; // 无效
+		IsValid = FALSE; // 非法
+		HasNext = TRUE;
+		memset(fileName, 0, sizeof(fileName));
+	}
+	BOOL IsDirectory; // 是否是目录
+	BOOL IsValid; // 是否是合法的
+	BOOL HasNext;
+	char fileName[256];
+}FileInfo, * pFileInfo;
+
 // 将wsa错误码转换为字符串信息
 std::string GetErrorInfo(int wsaErrorCode);
 
@@ -195,18 +209,19 @@ public:
 		memset(buf, 0, BUF_SIZE);
 		size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
-			size_t readlen = 0;
+			int readlen = 0;
 			if ((readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0)) <= 0) {
 				return -1;
 			}
 			index += readlen;
-			readlen = index;
+			readlen = (int)index;
 			m_pack = CPacket((BYTE*)buf, readlen); // readlen = 解包使用的长度
+			m_pack.dump();
 			// 解析成功
 			if (readlen > 0) {
 				// mommove相比于memcpy可以安全处理重叠区域
-				// 将没有使用的空间移动到buf前端，即清除使用的空间
-				if (index - readlen > 0)
+				// 将没有使用的空间移动到buf前端，即清除使用的空间 
+				if (index - readlen >= 0)
 					memmove(buf, buf + readlen, index - readlen);
 				index -= readlen;
 				return m_pack.sCmd;
@@ -223,7 +238,6 @@ public:
 		return send(m_clnt, pData, nsize, 0) > 0 ? true : false;
 	}
 
-	
 	bool SendData(CPacket& pack) {
 		if (m_clnt == -1) return false;
 		return send(m_clnt, pack.GetData(), pack.nLength + 6, 0) > 0 ? true : false;
@@ -245,7 +259,7 @@ public:
 		}
 		return false;
 	}
-	const CPacket& GetCpacket()
+	CPacket& GetCpacket()
 	{
 		return m_pack;
 	}
