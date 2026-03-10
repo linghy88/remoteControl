@@ -74,6 +74,7 @@ int GetFileInfo() {
         OutputDebugString(_T("指定文件路径不存在"));
         return -3;
     }
+    int count = 0;
     do {
         FileInfo finfo;
         memset(&finfo, 0, sizeof(finfo));
@@ -84,9 +85,11 @@ int GetFileInfo() {
         memcpy(finfo.fileName, fileData.name, strlen(fileData.name) + 1); //拷贝'\0'
         TRACE("[%s]\r\n", finfo.fileName);
         CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-        pack.dump();
+        //pack.dump();
         CServerSocket::getInstance().SendData(pack); // 一个一个文件的发，提高用户交互
+        count++;
     } while (_findnext(hfind, &fileData) == 0);
+    TRACE("server count = %d\r\n", count);
     // 发送一个空包,表示没文件了
     FileInfo finfo;
     memset(&finfo, 0, sizeof(finfo));
@@ -410,7 +413,7 @@ int ExcuteCmd(int cmd)
     case 8: // 解锁
         ret = UnlockMachine();
         break;
-    case 9:
+    case 9: // 删除
         ret = DeleteLocalFile();
     case 2001: // 解锁
         ret = TestConn();

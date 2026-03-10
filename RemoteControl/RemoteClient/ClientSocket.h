@@ -98,6 +98,7 @@ public:
 		}
 	}
 
+	// 包总长度
 	size_t size() {
 		return nLength + 6;
 	}
@@ -177,7 +178,7 @@ public:
 		static CClientSocket m_instance; // c++11之后，静态变量是线程安全的
 		return m_instance;
 	}
-	bool InitScoket(int nIP,int nPort) {
+	bool InitScoket(int nIP, int nPort) {
 		if (m_clnt != INVALID_SOCKET) CloseSock();
 		m_clnt = socket(PF_INET, SOCK_STREAM, 0);
 		sockaddr_in serv_adr;
@@ -206,22 +207,22 @@ public:
 			TRACE("内存不足\r\n");
 			return -2;
 		}
-		memset(buf, 0, sizeof(buf));
-		size_t index = 0; // 记录缓冲区数据长度
+
+		static size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
-			int readlen = 0;
-			if ((readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0)) <= 0) {
+			int readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0);
+			if ((readlen <= 0) && index <= 0) { // 读完 && 数据处理完
 				return -1;
 			}
 			index += readlen;
 			readlen = (int)index;
 			m_pack = CPacket((BYTE*)buf, readlen); // readlen = 解包使用的长度
-			m_pack.dump();
+			//m_pack.dump();
 			// 解析成功
 			if (readlen > 0) {
 				// mommove相比于memcpy可以安全处理重叠区域
 				// 将没有使用的空间移动到buf前端，即清除使用的空间 
-				if (index - readlen >= 0)
+				if (index >= readlen)
 					memmove(buf, buf + readlen, index - readlen);
 				index -= readlen;
 				return m_pack.sCmd;
@@ -281,6 +282,7 @@ private:
 			exit(0);
 		}
 		m_buffer.resize(BUF_SIZE);
+		memset((void*)m_buffer.data(), 0, sizeof(m_buffer));
 	}
 
 	~CClientSocket() {

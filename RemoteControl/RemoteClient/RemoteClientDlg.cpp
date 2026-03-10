@@ -79,7 +79,7 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_NOTIFY(NM_RCLICK, IDC_LIST_FILE, &CRemoteClientDlg::OnNMRClickListFile)
 	ON_COMMAND(ID_DOWNLOAD_FILE, &CRemoteClientDlg::OnDownloadFile)
 	ON_COMMAND(ID_DELETE_FILE, &CRemoteClientDlg::OnDeleteFile)
-	ON_COMMAND(ID_OPEN_FIEL, &CRemoteClientDlg::OnOpenFiel)
+	ON_COMMAND(ID_OPEN_FIEL, &CRemoteClientDlg::OnOpenFile)
 END_MESSAGE_MAP()
 
 
@@ -258,6 +258,7 @@ void CRemoteClientDlg::LoadFileInfo()
 	// 需要不断接收服务端发过来的文件信息，要长连接
 	int ret = SendCommandPack(2, false, (BYTE*)(LPCTSTR)strPath, strPath.GetLength());
 	if (ret < 0) return;
+	int count = 0;
 	pFileInfo pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.data(); // 拿到服务端返回的数据
 	while (pInfo->IsValid) { // 是否为有效文件
 		TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
@@ -267,19 +268,24 @@ void CRemoteClientDlg::LoadFileInfo()
 				TRACE("ack:%d\r\n,", cmd);
 				if (cmd < 0) return;
 				pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.data(); // 更新pInfo
+				
 				continue;
 			}
 			HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, hTreeSelect, TVI_LAST);
 			m_tree.InsertItem(NULL, hTemp, TVI_LAST);
+			count++;
 		}
 		else { // 文件
 			m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
+			count++;
 		}
 		int cmd = CClientSocket::getInstance().DealCommand(); // 再次接收下一个数据
 		TRACE("ack:%d\r\n,", cmd);
 		if (cmd < 0) return;
 		pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.c_str(); // 更新pInfo
+		
 	}
+	TRACE("client count = %d\r\n", count);
 	CClientSocket::getInstance().CloseSock();
 }
 
@@ -303,6 +309,7 @@ void CRemoteClientDlg::LoadCurrentFileInfo()
 		if (cmd < 0) return;
 		pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.c_str(); // 更新pInfo
 	}
+	
 	CClientSocket::getInstance().CloseSock();
 }
 
@@ -338,6 +345,7 @@ void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
+// 下载文件
 void CRemoteClientDlg::OnDownloadFile()
 {
 	int mark = m_list.GetSelectionMark();
@@ -348,7 +356,7 @@ void CRemoteClientDlg::OnDownloadFile()
 
 	CClientSocket& client = CClientSocket::getInstance();
 	FILE* pFile = NULL;
-	do{
+	do {
 		errno_t err = fopen_s(&pFile, dlg.GetPathName(), "wb+");
 		if (err != 0) {
 			AfxMessageBox("打开文件失败");
@@ -386,13 +394,14 @@ void CRemoteClientDlg::OnDownloadFile()
 			size_t wLen = fwrite(client.GetCpacket().strData.c_str(), 1, client.GetCpacket().strData.size(), pFile);
 			count += (long long)wLen;
 		} while (count < nLength);
-	}while (0);
+	} while (0);
 	if (pFile) {
 		fclose(pFile);
 	}
 	client.CloseSock();
 }
 
+// 删除文件
 void CRemoteClientDlg::OnDeleteFile()
 {
 	HTREEITEM hSelected = m_tree.GetSelectedItem();
@@ -400,7 +409,6 @@ void CRemoteClientDlg::OnDeleteFile()
 	int mark = m_list.GetSelectionMark();
 	CString strFile = m_list.GetItemText(mark, 0);
 	strPath += strFile;
-	CPacket pack(9, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	int ret = SendCommandPack(9, true, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	if (ret < 0) {
 		TRACE("ret = %d\r\n", ret);
@@ -408,8 +416,8 @@ void CRemoteClientDlg::OnDeleteFile()
 	}
 	LoadCurrentFileInfo(); // 重新加载文件
 }
-
-void CRemoteClientDlg::OnOpenFiel()
+// 运行/打开文件
+void CRemoteClientDlg::OnOpenFile()
 {
 	HTREEITEM hSelected = m_tree.GetSelectedItem();
 	CString strPath = GetPath(hSelected); // 获取路径
