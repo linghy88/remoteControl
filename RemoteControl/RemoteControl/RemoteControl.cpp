@@ -129,6 +129,7 @@ int DownloadFile() {
     // 打开文件，准备发送到客户端，以读、二进制方式(文本模式不能打开二进制)打开
     // 有些情况文件打开失败，返回的pFile也不为空，所以使用fopen_s更安全。
     errno_t err = fopen_s(&pFile, strPath.c_str(), "rb");
+    TRACE("%s\r\n", strPath.c_str());
     if (err != 0) { // 打开失败
         CPacket pack(4, (BYTE*)&dataSize, 8); // 发送空包
         CServerSocket::getInstance().SendData(pack);

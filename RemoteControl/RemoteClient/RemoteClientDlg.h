@@ -3,7 +3,8 @@
 //
 
 #pragma once
-
+#include "StatusDlg.h"
+#define WM_SEND_PACKET (WM_USER+1) // 自定义消息ID①
 
 // CRemoteClientDlg 对话框
 class CRemoteClientDlg : public CDialogEx
@@ -41,6 +42,7 @@ public:
 	afx_msg void OnBnClickedBtnFileinfo();
 	CTreeCtrl m_tree;
 	afx_msg void OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
+	CStatusDlg m_dlgStatus;
 private:
 	// 1:磁盘 2:文件信息 3:执行文件 4;下载文件 5:鼠标操作 6:发送屏幕
 	// 7:锁机 8:解锁 9:删除文件
@@ -51,6 +53,15 @@ private:
 	void DeleteAllChildren(HTREEITEM hTree);
 	void LoadFileInfo(); // 重新加载文件信息
 	void LoadCurrentFileInfo(); // 加载当前文件信息
+	// _beginthread为c风格函数，函数签名只能为(void*)参数，所以定义为static
+	static void threadEntryDownloadFile(void* arg); // 文件下载的线程入口函数
+	void threadDownloadFile(); // 文件下载线程，避免大文件影响主线程
+	// 监控数据传输
+	static void threadEntryWatchData(void* arg);
+	void threadWatchData();
+private:
+	CImage m_image; // 缓存图片数据
+	bool m_hasData; // 缓冲区是否有数据
 public:
 	afx_msg void OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
 	// 显示文件
@@ -59,4 +70,5 @@ public:
 	afx_msg void OnDownloadFile();
 	afx_msg void OnDeleteFile();
 	afx_msg void OnOpenFile();
+	afx_msg LRESULT OnSendPacket(WPARAM wParam, LPARAM lParam); // 自定义消息响应函数②
 };

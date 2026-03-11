@@ -8,6 +8,7 @@
 #include "RemoteClientDlg.h"
 #include "afxdialogex.h"
 #include "ClientSocket.h"
+#include "StatusDlg.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -80,6 +81,8 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_COMMAND(ID_DOWNLOAD_FILE, &CRemoteClientDlg::OnDownloadFile)
 	ON_COMMAND(ID_DELETE_FILE, &CRemoteClientDlg::OnDeleteFile)
 	ON_COMMAND(ID_OPEN_FIEL, &CRemoteClientDlg::OnOpenFile)
+	// 注册消息ID对应的响应函数③
+	ON_MESSAGE(WM_SEND_PACKET, &CRemoteClientDlg::OnSendPacket)
 END_MESSAGE_MAP()
 
 
@@ -114,10 +117,12 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	SetIcon(m_hIcon, TRUE);			// 设置大图标
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
-	m_serv_address = 0x7F000001;
+	m_serv_address = 0x7F000001; //127.0.0.1
 	m_port = "8889";
 	UpdateData(false); // 变量流到控件
-
+	m_dlgStatus.Create(IDD_DLG_STATUS);
+	m_dlgStatus.ShowWindow(SW_HIDE);
+	m_hasData = false;// 初始化为没有数据
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
 
@@ -268,7 +273,7 @@ void CRemoteClientDlg::LoadFileInfo()
 				TRACE("ack:%d\r\n,", cmd);
 				if (cmd < 0) return;
 				pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.data(); // 更新pInfo
-				
+
 				continue;
 			}
 			HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, hTreeSelect, TVI_LAST);
@@ -283,7 +288,7 @@ void CRemoteClientDlg::LoadFileInfo()
 		TRACE("ack:%d\r\n,", cmd);
 		if (cmd < 0) return;
 		pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.c_str(); // 更新pInfo
-		
+
 	}
 	TRACE("client count = %d\r\n", count);
 	CClientSocket::getInstance().CloseSock();
@@ -309,9 +314,11 @@ void CRemoteClientDlg::LoadCurrentFileInfo()
 		if (cmd < 0) return;
 		pInfo = (pFileInfo)CClientSocket::getInstance().GetCpacket().strData.c_str(); // 更新pInfo
 	}
-	
+
 	CClientSocket::getInstance().CloseSock();
 }
+
+
 
 void CRemoteClientDlg::OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult)
 {
@@ -345,29 +352,33 @@ void CRemoteClientDlg::OnNMRClickListFile(NMHDR* pNMHDR, LRESULT* pResult)
 	}
 }
 
-// 下载文件
-void CRemoteClientDlg::OnDownloadFile()
+void CRemoteClientDlg::threadDownloadFile()
 {
 	int mark = m_list.GetSelectionMark();
 	CString strFile = m_list.GetItemText(mark, 0);
 	// 打开文件选择对话框
 	CFileDialog dlg(TRUE, "*", strFile, OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, NULL, this);
-	if (dlg.DoModal() != IDOK)return; // 用户没有选择文件，直接返回
+	if (dlg.DoModal() != IDOK) return; // 用户没有选择文件，直接返回
 
 	CClientSocket& client = CClientSocket::getInstance();
 	FILE* pFile = NULL;
+	errno_t err = fopen_s(&pFile, dlg.GetPathName(), "wb+");
+	if (err != 0) {
+		EndWaitCursor();
+		AfxMessageBox("打开文件失败");
+		m_dlgStatus.ShowWindow(SW_HIDE); // 下载完成/失败，就隐藏窗口
+		client.CloseSock();
+		EndWaitCursor();
+		return;
+	}
 	do {
-		errno_t err = fopen_s(&pFile, dlg.GetPathName(), "wb+");
-		if (err != 0) {
-			AfxMessageBox("打开文件失败");
-			break;
-		}
-
 		HTREEITEM selectItem = m_tree.GetSelectedItem();
 		CString strPath = GetPath(selectItem); // 获取目录路径
 		CString filePath = strPath + strFile;
 		TRACE("%s\r\n", (LPCSTR)filePath);
-		int ret = SendCommandPack(4, false, (BYTE*)(LPCSTR)filePath, filePath.GetLength());
+		//int ret = SendCommandPack(4, false, (BYTE*)(LPCSTR)filePath, filePath.GetLength());
+		// 使用消息ID对应的函数，并传入参数⑤
+		int ret = (int)SendMessage(WM_SEND_PACKET, 4 << 1 | 0, (LPARAM)(LPCSTR)filePath);
 		if (ret < 0) {
 			TRACE("ret = %d\r\n", ret);
 			AfxMessageBox("下载文件失败");
@@ -387,18 +398,77 @@ void CRemoteClientDlg::OnDownloadFile()
 				TRACE("ret = %d\r\n", ret);
 				AfxMessageBox("处理文件数据失败");
 				fclose(pFile);
+				m_dlgStatus.ShowWindow(SW_HIDE);
 				client.CloseSock();
+				EndWaitCursor();
 				return;
 			}
 			// 写入文件
 			size_t wLen = fwrite(client.GetCpacket().strData.c_str(), 1, client.GetCpacket().strData.size(), pFile);
 			count += (long long)wLen;
 		} while (count < nLength);
+		MessageBox("下载完成", "完成");
 	} while (0);
+
 	if (pFile) {
 		fclose(pFile);
 	}
+	m_dlgStatus.ShowWindow(SW_HIDE);
 	client.CloseSock();
+	EndWaitCursor();
+}
+
+void CRemoteClientDlg::threadEntryDownloadFile(void* arg)
+{
+	CRemoteClientDlg* thiz = (CRemoteClientDlg*)arg;
+	thiz->threadDownloadFile();
+	_endthread();
+}
+
+// 下载文件
+void CRemoteClientDlg::OnDownloadFile()
+{
+	// 传入this这个类
+	_beginthread(CRemoteClientDlg::threadEntryDownloadFile, 0, this);
+	BeginWaitCursor(); // 将光标设置为等待状态
+	m_dlgStatus.ShowWindow(SW_SHOW); // 先展示主窗口
+	m_dlgStatus.m_info.SetWindowText("文件下载中");
+	m_dlgStatus.m_info.ShowWindow(SW_SHOW); // 再展示Edit控件
+	m_dlgStatus.CenterWindow(this);
+	m_dlgStatus.m_info.SetActiveWindow(); // 激活窗口
+}
+
+void CRemoteClientDlg::threadEntryWatchData(void* arg)
+{
+	CRemoteClientDlg* thiz = (CRemoteClientDlg*)arg;
+	thiz->threadWatchData();
+	_endthread();
+}
+
+void CRemoteClientDlg::threadWatchData()
+{
+	CClientSocket* client = nullptr;
+	do {
+		client = &CClientSocket::getInstance();
+	} while (client == nullptr);
+	for (;;) { // 等于while(true)
+		CPacket pack(6, NULL, 0);
+		int ret = client->SendData(pack);
+		if (ret == 6) {
+			int res = client->DealCommand();
+			if (res > 0) {
+				if (m_hasData == false) {
+					BYTE* pData = (BYTE*)client->GetCpacket().strData.c_str();
+					m_hasData = true;
+				}
+				
+			}
+		}
+		else {
+			// 避免SendData时，客户端连接异常断开，导致CPU无限循环发CPacket
+			Sleep(1); 
+		}
+	}
 }
 
 // 删除文件
@@ -428,4 +498,11 @@ void CRemoteClientDlg::OnOpenFile()
 	if (ret < 0) {
 		AfxMessageBox("打开文件失败");
 	}
+}
+// 实现消息响应函数④
+LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam)
+{
+	CString strPath = (LPCSTR)lParam;
+	int ret = SendCommandPack((int)wParam >> 1, wParam & 1, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	return ret;
 }
