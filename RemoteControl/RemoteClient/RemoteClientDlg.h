@@ -63,6 +63,13 @@ private:
 	CImage m_image; // 缓存图片数据
 	bool m_hasData; // 缓冲区是否有数据
 public:
+	bool isHasData() const{
+		return m_hasData;
+	}
+	CImage& GetImage() {
+		return m_image;
+	}
+public:
 	afx_msg void OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
 	// 显示文件
 	CListCtrl m_list;
@@ -71,4 +78,6 @@ public:
 	afx_msg void OnDeleteFile();
 	afx_msg void OnOpenFile();
 	afx_msg LRESULT OnSendPacket(WPARAM wParam, LPARAM lParam); // 自定义消息响应函数②
+	afx_msg void OnBnClickedBtnStartWatch();
+	afx_msg void OnTimer(UINT_PTR nIDEvent);
 };

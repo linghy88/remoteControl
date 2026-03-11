@@ -13,6 +13,7 @@
 #ifdef _DEBUG
 #define new DEBUG_NEW
 #endif
+#include "WatchDlg.h"
 
 
 // 用于应用程序“关于”菜单项的 CAboutDlg 对话框
@@ -83,6 +84,8 @@ BEGIN_MESSAGE_MAP(CRemoteClientDlg, CDialogEx)
 	ON_COMMAND(ID_OPEN_FIEL, &CRemoteClientDlg::OnOpenFile)
 	// 注册消息ID对应的响应函数③
 	ON_MESSAGE(WM_SEND_PACKET, &CRemoteClientDlg::OnSendPacket)
+	ON_BN_CLICKED(IDC_BTN_START_WATCH, &CRemoteClientDlg::OnBnClickedBtnStartWatch)
+	ON_WM_TIMER()
 END_MESSAGE_MAP()
 
 
@@ -447,22 +450,39 @@ void CRemoteClientDlg::threadEntryWatchData(void* arg)
 
 void CRemoteClientDlg::threadWatchData()
 {
-	CClientSocket* client = nullptr;
-	do {
-		client = &CClientSocket::getInstance();
-	} while (client == nullptr);
+	//CClientSocket* client = nullptr;
+	//do {
+	//	client = &CClientSocket::getInstance(); 
+	//} while (client == nullptr); // 循环直到成功
+
+	CClientSocket* client = &CClientSocket::getInstance();
 	for (;;) { // 等于while(true)
 		CPacket pack(6, NULL, 0);
 		int ret = client->SendData(pack);
 		if (ret == 6) {
-			int res = client->DealCommand();
-			if (res > 0) {
-				if (m_hasData == false) {
-					BYTE* pData = (BYTE*)client->GetCpacket().strData.c_str();
+			int cmd = client->DealCommand();
+			if (cmd < 0)break;
+			if (m_hasData == false) {
+				BYTE* pData = (BYTE*)client->GetCpacket().strData.c_str();
+				IStream* pStream = NULL; // 流
+				HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0); // 内存块
+				if (hMem == NULL) {
+					Sleep(1); // 同下
+					continue;
+				}
+				// 创建基于内存块的流对象
+				HRESULT hRet = CreateStreamOnHGlobal(hMem, 0, &pStream); 
+				if (hRet == S_OK) {
+					ULONG length = 0;
+					// 写到流里面
+					pStream->Write(pData, (ULONG)client->GetCpacket().strData.length(), &length);
+					LARGE_INTEGER bg = {0};
+					pStream->Seek(bg, STREAM_SEEK_SET, NULL); //指针设为开头
+					m_image.Load(pStream); // 加载到缓存
 					m_hasData = true;
 				}
-				
-			}
+					
+			}			
 		}
 		else {
 			// 避免SendData时，客户端连接异常断开，导致CPU无限循环发CPacket
@@ -505,4 +525,19 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam)
 	CString strPath = (LPCSTR)lParam;
 	int ret = SendCommandPack((int)wParam >> 1, wParam & 1, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	return ret;
+}
+
+
+void CRemoteClientDlg::OnBnClickedBtnStartWatch()
+{
+	_beginthread(threadEntryWatchData, 0, this);
+	CWatchDlg dlg(this);
+	dlg.DoModal(); // 模态对话框
+}
+
+void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent)
+{
+	// TODO: 在此添加消息处理程序代码和/或调用默认值
+
+	CDialogEx::OnTimer(nIDEvent);
 }
