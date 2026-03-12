@@ -199,19 +199,15 @@ public:
 		return true;
 	}
 
-#define BUF_SIZE 4096
+#define BUF_SIZE (1024*1024*5)
 	int DealCommand() {
 		if (m_clnt == -1) return -1;
 		char* buf = m_buffer.data();
-		if (buf == NULL) {
-			TRACE("内存不足\r\n");
-			return -2;
-		}
-
 		static size_t index = 0; // 记录缓冲区数据长度
 		while (true) {
 			int readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0);
 			if ((readlen <= 0) && index <= 0) { // 读完 && 数据处理完
+				index = 0;
 				return -1;
 			}
 			index += readlen;
@@ -227,8 +223,9 @@ public:
 				index -= readlen;
 				return m_pack.sCmd;
 			}
-			// 超出缓冲区
+			// 数据未被处理
 			if (index >= BUF_SIZE) {
+				TRACE("缓冲区不够！");
 				return -1;
 			}
 		}

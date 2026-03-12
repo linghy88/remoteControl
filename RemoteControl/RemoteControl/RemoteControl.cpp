@@ -266,18 +266,23 @@ int SendScreen() {
     // hScreen：源DC（屏幕DC）
     // 0, 0：源DC的起始坐标
     // SRCCOPY：拷贝模式（直接复制像素，无透明/混合）
-    BitBlt(screen.GetDC(), 0, 0, 1920, 1020, hScreen, 0, 0, SRCCOPY); // 将屏幕DC的图像数据拷贝到CImage的DC中（核心截图操作）
+    BitBlt(screen.GetDC(), 0, 0, nWidth, nHeight-60, hScreen, 0, 0, SRCCOPY); // 将屏幕DC的图像数据拷贝到CImage的DC中（核心截图操作）
     ReleaseDC(NULL, hScreen); // 释放屏幕DC（系统资源必须释放）
 
     // 分配可移动的全局内存块（GMEM_MOVEABLE：内存可被系统移动）
     // 第二个参数0：先分配空内存，后续由Save自动扩容
     HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0);
-    if (hMem == NULL) return -1;
+    if (hMem == NULL) {
+        screen.ReleaseDC();
+        return -1;
+    }
     IStream* pStream = nullptr; // 定义IStream指针，用于将CImage保存为内存流
     // TRUE：释放pStream时自动释放hMem
     HRESULT ret = CreateStreamOnHGlobal(hMem, TRUE, &pStream); // 创建基于全局内存的IStream对象;
     if (ret == S_OK) {
         screen.Save(pStream, Gdiplus::ImageFormatPNG); // // 注意：Save后流指针会移动到数据末尾，需重置指针才能读取完整数据
+        /*screen.Save(_T("test1.jpg"), Gdiplus::ImageFormatJPEG);
+        screen.Save(_T("test1.png"), Gdiplus::ImageFormatPNG);*/
         LARGE_INTEGER bg{0};
         // 参数说明：bg=0（偏移量），STREAM_SEEK_SET（从流开头偏移），NULL（不返回新位置）
         pStream->Seek(bg, STREAM_SEEK_SET, NULL); // 流指针调整到最开始，准备完整数据
@@ -287,17 +292,8 @@ int SendScreen() {
         CServerSocket::getInstance().SendData(pack);
         GlobalUnlock(hMem);
     }
-    //screen.Save(_T("test1.jpg"), Gdiplus::ImageFormatJPEG);
-    /*for (int i = 0; i < 10; i++) {
-        DWORD tick = GetTickCount64();
-        screen.Save(_T("test1.png"), Gdiplus::ImageFormatPNG);
-        TRACE("png:%d\r\n", GetTickCount64() - tick);
-        tick = GetTickCount64();
-        screen.Save(_T("test1.jpg"), Gdiplus::ImageFormatJPEG);
-        TRACE("jpg:%d\r\n", GetTickCount64() - tick);
-    }*/
     screen.ReleaseDC(); 
-    GlobalFree(hMem);
+    //GlobalFree(hMem);
     pStream->Release();
     return 0;
 }

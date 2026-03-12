@@ -69,6 +69,9 @@ public:
 	CImage& GetImage() {
 		return m_image;
 	}
+	void SetDataStatus(bool hasData = false) {
+		m_hasData = hasData;
+	}
 public:
 	afx_msg void OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
 	// 显示文件

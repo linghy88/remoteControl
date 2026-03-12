@@ -9,12 +9,11 @@
 #include "afxdialogex.h"
 #include "ClientSocket.h"
 #include "StatusDlg.h"
+#include "WatchDlg.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
 #endif
-#include "WatchDlg.h"
-
 
 // 用于应用程序“关于”菜单项的 CAboutDlg 对话框
 // main分支内容
@@ -57,6 +56,7 @@ CRemoteClientDlg::CRemoteClientDlg(CWnd* pParent /*=nullptr*/)
 	: CDialogEx(IDD_REMOTECLIENT_DIALOG, pParent)
 	, m_serv_address(0)
 	, m_port(_T(""))
+	, m_hasData(false)
 {
 	m_hIcon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
 }
@@ -126,6 +126,7 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	m_dlgStatus.Create(IDD_DLG_STATUS);
 	m_dlgStatus.ShowWindow(SW_HIDE);
 	m_hasData = false;// 初始化为没有数据
+
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
 
@@ -186,16 +187,16 @@ int CRemoteClientDlg::SendCommandPack(int nCmd, bool isAutoClose, BYTE* pData, s
 	}
 	CPacket pack(nCmd, pData, nLength);
 	//pack.dump();
-	TRACE("%s\r\n", pack.strData.c_str());
+	//TRACE("%s\r\n", pack.strData.c_str());
 	if (!CClientSocket::getInstance().SendData(pack)) {
 		TRACE("发送失败%d\r\n", __LINE__);
 		return -1;
 	}
-	CClientSocket::getInstance().DealCommand();
-	TRACE("ack:cmd = %d\r\n", CClientSocket::getInstance().GetCpacket().sCmd);
+	int ret = CClientSocket::getInstance().DealCommand();
+	TRACE("ack:cmd = %d\r\n", ret);
 	if (isAutoClose)
 		CClientSocket::getInstance().CloseSock();
-	return 0;
+	return ret;
 }
 
 // 连接测试
@@ -450,19 +451,18 @@ void CRemoteClientDlg::threadEntryWatchData(void* arg)
 
 void CRemoteClientDlg::threadWatchData()
 {
+	Sleep(50);
 	//CClientSocket* client = nullptr;
 	//do {
-	//	client = &CClientSocket::getInstance(); 
+	//	client = &CClientSocket::getInstance();
 	//} while (client == nullptr); // 循环直到成功
-
 	CClientSocket* client = &CClientSocket::getInstance();
 	for (;;) { // 等于while(true)
-		CPacket pack(6, NULL, 0);
-		int ret = client->SendData(pack);
-		if (ret == 6) {
-			int cmd = client->DealCommand();
-			if (cmd < 0)break;
-			if (m_hasData == false) {
+		if (m_hasData == false) {
+			CPacket pack(6, NULL, 0);
+			// 包含了初始化网络，1：自动关闭，表示只需要发送一个请求
+			int ret = (int)SendMessage(WM_SEND_PACKET, 6 << 1 | 1, NULL);
+			if (ret == 6) {
 				BYTE* pData = (BYTE*)client->GetCpacket().strData.c_str();
 				IStream* pStream = NULL; // 流
 				HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0); // 内存块
@@ -471,24 +471,25 @@ void CRemoteClientDlg::threadWatchData()
 					continue;
 				}
 				// 创建基于内存块的流对象
-				HRESULT hRet = CreateStreamOnHGlobal(hMem, 0, &pStream); 
+				HRESULT hRet = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
 				if (hRet == S_OK) {
 					ULONG length = 0;
 					// 写到流里面
 					pStream->Write(pData, (ULONG)client->GetCpacket().strData.length(), &length);
-					LARGE_INTEGER bg = {0};
+					LARGE_INTEGER bg = { 0 };
 					pStream->Seek(bg, STREAM_SEEK_SET, NULL); //指针设为开头
-					m_image.Load(pStream); // 加载到缓存
+					m_image.Load(pStream); // 加载到缓存(image变量)
 					m_hasData = true;
 				}
-					
-			}			
+				pStream->Release();
+			}
 		}
 		else {
 			// 避免SendData时，客户端连接异常断开，导致CPU无限循环发CPacket
-			Sleep(1); 
+			Sleep(1);
 		}
 	}
+
 }
 
 // 删除文件
@@ -522,22 +523,31 @@ void CRemoteClientDlg::OnOpenFile()
 // 实现消息响应函数④
 LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam)
 {
-	CString strPath = (LPCSTR)lParam;
-	int ret = SendCommandPack((int)wParam >> 1, wParam & 1, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+	int ret = -1;
+	int cmd = (int)(wParam >> 1);
+	CString strPath;
+	switch (cmd)
+	{
+	case 4: // 请求文件下载
+		strPath = (LPCSTR)lParam;
+		ret = SendCommandPack(cmd, wParam & 1, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
+		break;
+	case 6: // 请求屏幕数据
+		ret = SendCommandPack(cmd, wParam & 1);
+		break;
+	}
 	return ret;
 }
 
 
 void CRemoteClientDlg::OnBnClickedBtnStartWatch()
 {
+	CWatchDlg dlg(this); // 实例化，开启定时
 	_beginthread(threadEntryWatchData, 0, this);
-	CWatchDlg dlg(this);
 	dlg.DoModal(); // 模态对话框
 }
 
 void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent)
 {
-	// TODO: 在此添加消息处理程序代码和/或调用默认值
-
 	CDialogEx::OnTimer(nIDEvent);
 }
