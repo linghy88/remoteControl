@@ -162,6 +162,7 @@ int MouseEvent() {
         OutputDebugString(_T("获取鼠标信息失败！"));
         return -1;
     }
+    TRACE("x:%d y:%d\r\n", mouse.ptXY.x, mouse.ptXY.y);
     DWORD nFlags = 0; 
      // 低位表示按键
     switch (mouse.nButton) {

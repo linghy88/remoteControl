@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "afxdialogex.h"
 #include "ClientSocket.h"
+#include "RemoteClient.h"
 
 
 // CWatchDlg 对话框
@@ -13,7 +14,7 @@ public:
 	CWatchDlg(CWnd* pParent = nullptr);   // 标准构造函数
 	virtual ~CWatchDlg();
 
-// 对话框数据
+	// 对话框数据
 #ifdef AFX_DESIGN_TIME
 	enum { IDD = IDD_DLG_WATCH };
 #endif
@@ -23,7 +24,7 @@ protected:
 
 	DECLARE_MESSAGE_MAP()
 public:
-	CPoint UserPoint2ServerPoint(CPoint& point);
+	CPoint UserPoint2ServerPoint(CPoint& point, bool isGlobalPoint = false);
 	virtual BOOL OnInitDialog();
 	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	CStatic m_picture;

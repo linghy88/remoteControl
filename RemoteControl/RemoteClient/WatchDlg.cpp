@@ -2,7 +2,7 @@
 //
 
 #include "pch.h"
-#include "RemoteClient.h"
+
 #include "afxdialogex.h"
 #include "WatchDlg.h"
 #include "RemoteClientDlg.h"
@@ -43,11 +43,14 @@ END_MESSAGE_MAP()
 
 // CWatchDlg 消息处理程序
 
-CPoint CWatchDlg::UserPoint2ServerPoint(CPoint& point)
+// 参数的point是控件的
+CPoint CWatchDlg::UserPoint2ServerPoint(CPoint& point,bool isGlobalPoint)
 {
 	CRect rect;
-	ScreenToClient(&point); // 全局坐标转换为控件
+	if(isGlobalPoint) ScreenToClient(&point); // 全局坐标转换为控件
+	TRACE("x:%d y:%d\r\n", point.x, point.y);
 	m_picture.GetWindowRect(rect);  // 获取控件信息
+	TRACE("x:%d y:%d\r\n", rect.Width(), rect.Height());
 	// 将控件坐标转换为服务端为1k分辨率下的全局坐标；先乘可以避免更大的精度丢失
 	return CPoint(point.x * 1920 / rect.Width(), point.y * 1080 / rect.Height());
 }
@@ -87,15 +90,18 @@ void CWatchDlg::OnTimer(UINT_PTR nIDEvent)
 
 void CWatchDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
 {
+	
+	TRACE("x:%d y:%d\r\n",point.x, point.y);
 	CPoint servPoint = UserPoint2ServerPoint(point);
+	TRACE("x:%d y:%d\r\n", point.x, point.y);
 	// 封装
 	MouseEvent mouse;
 	mouse.ptXY = servPoint;
 	mouse.nButton = 1; // 左键
 	mouse.nAction = 2; // 双击
 	// 包
-	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
-	CClientSocket::getInstance().SendData(pack);
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
 	CDialog::OnLButtonDblClk(nFlags, point);
 }
 
@@ -104,15 +110,15 @@ void CWatchDlg::OnStnClickedWatch()
 {
 	CPoint point;
 	GetCursorPos(&point);
-	CPoint servPoint = UserPoint2ServerPoint(point);
+	CPoint servPoint = UserPoint2ServerPoint(point,true);
 	// 封装
 	MouseEvent mouse;
 	mouse.ptXY = servPoint;
 	mouse.nButton = 1; // 左键
 	mouse.nAction = 1; // 单击
 	// 包
-	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
-	CClientSocket::getInstance().SendData(pack);
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
 }
 
 void CWatchDlg::OnLButtonDown(UINT nFlags, CPoint point)
@@ -124,9 +130,8 @@ void CWatchDlg::OnLButtonDown(UINT nFlags, CPoint point)
 	mouse.nButton = 1; // 左键
 	mouse.nAction = 4; // 按下
 	// 包
-	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
-	CClientSocket::getInstance().SendData(pack);
-	CDialog::OnLButtonDown(nFlags, point);
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
 }
 
 void CWatchDlg::OnLButtonUp(UINT nFlags, CPoint point)
@@ -138,8 +143,8 @@ void CWatchDlg::OnLButtonUp(UINT nFlags, CPoint point)
 	mouse.nButton = 1; // 左键
 	mouse.nAction = 8; // 松开
 	// 包
-	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
-	CClientSocket::getInstance().SendData(pack);
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
 	CDialog::OnLButtonUp(nFlags, point);
 }
 
@@ -152,9 +157,8 @@ void CWatchDlg::OnRButtonDblClk(UINT nFlags, CPoint point)
 	mouse.nButton = 2; // 右键
 	mouse.nAction = 2; // 双击
 	// 包
-	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
-	CClientSocket::getInstance().SendData(pack);
-	CDialog::OnLButtonUp(nFlags, point);
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
 	CDialog::OnRButtonDblClk(nFlags, point);
 }
 
@@ -167,8 +171,8 @@ void CWatchDlg::OnRButtonDown(UINT nFlags, CPoint point)
 	mouse.nButton = 2; // 右键
 	mouse.nAction = 4; // 按下
 	// 包
-	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
-	CClientSocket::getInstance().SendData(pack);
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
 	CDialog::OnRButtonDown(nFlags, point);
 }
 
@@ -181,8 +185,8 @@ void CWatchDlg::OnRButtonUp(UINT nFlags, CPoint point)
 	mouse.nButton = 2; // 右键
 	mouse.nAction = 8; // 松开
 	// 包
-	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
-	CClientSocket::getInstance().SendData(pack);
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
 	CDialog::OnRButtonUp(nFlags, point);
 }
 
@@ -195,8 +199,8 @@ void CWatchDlg::OnMouseMove(UINT nFlags, CPoint point)
 	mouse.nAction = 0; // 无按键
 	mouse.nButton = 8; // 移动
 	// 包
-	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
-	CClientSocket::getInstance().SendData(pack);
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
 	CDialog::OnMouseMove(nFlags, point);
 }
 

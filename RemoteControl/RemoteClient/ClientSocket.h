@@ -237,6 +237,7 @@ public:
 	}
 
 	bool SendData(CPacket& pack) {
+		TRACE("clnt_sock:%d\r\n", m_clnt);
 		if (m_clnt == -1) return false;
 		return send(m_clnt, pack.GetData(), pack.nLength + 6, 0) > 0 ? true : false;
 	}

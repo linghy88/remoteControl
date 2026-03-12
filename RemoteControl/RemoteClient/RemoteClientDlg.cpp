@@ -529,9 +529,11 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam)
 	switch (cmd)
 	{
 	case 4: // 请求文件下载
-		strPath = (LPCSTR)lParam;
+		strPath = (LPCSTR)lParam; // 需要具体的文件名长度，因此单独定义strPath
 		ret = SendCommandPack(cmd, wParam & 1, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 		break;
+	case 5: // 鼠标操作
+		ret = SendCommandPack(cmd, wParam & 1, (BYTE*)(LPCSTR)lParam, sizeof(MouseEv));
 	case 6: // 请求屏幕数据
 		ret = SendCommandPack(cmd, wParam & 1);
 		break;
