@@ -30,10 +30,27 @@ void CWatchDlg::DoDataExchange(CDataExchange* pDX)
 
 BEGIN_MESSAGE_MAP(CWatchDlg, CDialog)
 	ON_WM_TIMER()
+	ON_WM_LBUTTONDBLCLK()
+	ON_WM_LBUTTONDOWN()
+	ON_WM_LBUTTONUP()
+	ON_WM_RBUTTONDBLCLK()
+	ON_WM_RBUTTONDOWN()
+	ON_WM_RBUTTONUP()
+	ON_WM_MOUSEMOVE()
+	ON_STN_CLICKED(IDC_WATCH, &CWatchDlg::OnStnClickedWatch)
 END_MESSAGE_MAP()
 
 
 // CWatchDlg 消息处理程序
+
+CPoint CWatchDlg::UserPoint2ServerPoint(CPoint& point)
+{
+	CRect rect;
+	ScreenToClient(&point); // 全局坐标转换为控件
+	m_picture.GetWindowRect(rect);  // 获取控件信息
+	// 将控件坐标转换为服务端为1k分辨率下的全局坐标；先乘可以避免更大的精度丢失
+	return CPoint(point.x * 1920 / rect.Width(), point.y * 1080 / rect.Height());
+}
 
 BOOL CWatchDlg::OnInitDialog()
 {
@@ -67,3 +84,120 @@ void CWatchDlg::OnTimer(UINT_PTR nIDEvent)
 	}
 	CDialog::OnTimer(nIDEvent);
 }
+
+void CWatchDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
+{
+	CPoint servPoint = UserPoint2ServerPoint(point);
+	// 封装
+	MouseEvent mouse;
+	mouse.ptXY = servPoint;
+	mouse.nButton = 1; // 左键
+	mouse.nAction = 2; // 双击
+	// 包
+	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
+	CClientSocket::getInstance().SendData(pack);
+	CDialog::OnLButtonDblClk(nFlags, point);
+}
+
+// 事件而非消息
+void CWatchDlg::OnStnClickedWatch()
+{
+	CPoint point;
+	GetCursorPos(&point);
+	CPoint servPoint = UserPoint2ServerPoint(point);
+	// 封装
+	MouseEvent mouse;
+	mouse.ptXY = servPoint;
+	mouse.nButton = 1; // 左键
+	mouse.nAction = 1; // 单击
+	// 包
+	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
+	CClientSocket::getInstance().SendData(pack);
+}
+
+void CWatchDlg::OnLButtonDown(UINT nFlags, CPoint point)
+{
+	CPoint servPoint = UserPoint2ServerPoint(point);
+	// 封装
+	MouseEvent mouse;
+	mouse.ptXY = servPoint;
+	mouse.nButton = 1; // 左键
+	mouse.nAction = 4; // 按下
+	// 包
+	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
+	CClientSocket::getInstance().SendData(pack);
+	CDialog::OnLButtonDown(nFlags, point);
+}
+
+void CWatchDlg::OnLButtonUp(UINT nFlags, CPoint point)
+{
+	CPoint servPoint = UserPoint2ServerPoint(point);
+	// 封装
+	MouseEvent mouse;
+	mouse.ptXY = servPoint;
+	mouse.nButton = 1; // 左键
+	mouse.nAction = 8; // 松开
+	// 包
+	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
+	CClientSocket::getInstance().SendData(pack);
+	CDialog::OnLButtonUp(nFlags, point);
+}
+
+void CWatchDlg::OnRButtonDblClk(UINT nFlags, CPoint point)
+{
+	CPoint servPoint = UserPoint2ServerPoint(point);
+	// 封装
+	MouseEvent mouse;
+	mouse.ptXY = servPoint;
+	mouse.nButton = 2; // 右键
+	mouse.nAction = 2; // 双击
+	// 包
+	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
+	CClientSocket::getInstance().SendData(pack);
+	CDialog::OnLButtonUp(nFlags, point);
+	CDialog::OnRButtonDblClk(nFlags, point);
+}
+
+void CWatchDlg::OnRButtonDown(UINT nFlags, CPoint point)
+{
+	CPoint servPoint = UserPoint2ServerPoint(point);
+	// 封装
+	MouseEvent mouse;
+	mouse.ptXY = servPoint;
+	mouse.nButton = 2; // 右键
+	mouse.nAction = 4; // 按下
+	// 包
+	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
+	CClientSocket::getInstance().SendData(pack);
+	CDialog::OnRButtonDown(nFlags, point);
+}
+
+void CWatchDlg::OnRButtonUp(UINT nFlags, CPoint point)
+{
+	CPoint servPoint = UserPoint2ServerPoint(point);
+	// 封装
+	MouseEvent mouse;
+	mouse.ptXY = servPoint;
+	mouse.nButton = 2; // 右键
+	mouse.nAction = 8; // 松开
+	// 包
+	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
+	CClientSocket::getInstance().SendData(pack);
+	CDialog::OnRButtonUp(nFlags, point);
+}
+
+void CWatchDlg::OnMouseMove(UINT nFlags, CPoint point)
+{
+	CPoint servPoint = UserPoint2ServerPoint(point);
+	// 封装
+	MouseEvent mouse;
+	mouse.ptXY = servPoint;
+	mouse.nAction = 0; // 无按键
+	mouse.nButton = 8; // 移动
+	// 包
+	CPacket pack(5, (BYTE*)&mouse, sizeof(mouse));
+	CClientSocket::getInstance().SendData(pack);
+	CDialog::OnMouseMove(nFlags, point);
+}
+
+
