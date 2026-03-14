@@ -122,8 +122,7 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
 	//m_serv_address = 0x7F000001; //127.0.0.1
-	m_serv_address = 0xC0A8F483; // 192.168.244.131
-	//m_serv_address = 0x0A174422; // 10.23.68.34
+	m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
 	m_port = "8889";
 	UpdateData(false); // 变量流到控件
 	m_dlgStatus.Create(IDD_DLG_STATUS);
@@ -539,6 +538,12 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam)
 		ret = SendCommandPack(cmd, wParam & 1, (BYTE*)(LPCSTR)lParam, sizeof(MouseEv));
 	case 6: // 请求屏幕数据
 		ret = SendCommandPack(cmd, wParam & 1);
+		break;
+	case 7: // 锁机
+		ret = SendCommandPack(cmd, NULL);
+		break;
+	case 8: // 解锁
+		ret = SendCommandPack(cmd, NULL);
 		break;
 	}
 	return ret;

@@ -10,7 +10,6 @@
 #define IDR_MENU_RCLICK                 130
 #define IDR_MENU1                       131
 #define IDD_DLG_STATUS                  132
-#define IDD_DLG_                        134
 #define IDD_DLG_WATCH                   134
 #define BtnTestConn                     1000
 #define IDC_IPADDRESS_SERV              1001
@@ -24,6 +23,9 @@
 #define IDC_BUTTON3                     1007
 #define IDC_BTN_END_WATCH               1007
 #define IDC_WATCH                       1007
+#define IDC_BTN_LOCK                    1008
+#define IDC_BTN_LOCK2                   1009
+#define IDC_BTN_UNLOCK                  1009
 #define ID_32771                        32771
 #define ID_32772                        32772
 #define ID_32773                        32773
@@ -38,7 +40,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        136
 #define _APS_NEXT_COMMAND_VALUE         32778
-#define _APS_NEXT_CONTROL_VALUE         1008
+#define _APS_NEXT_CONTROL_VALUE         1009
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

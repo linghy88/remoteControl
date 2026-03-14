@@ -38,6 +38,8 @@ BEGIN_MESSAGE_MAP(CWatchDlg, CDialog)
 	ON_WM_RBUTTONUP()
 	ON_WM_MOUSEMOVE()
 	ON_STN_CLICKED(IDC_WATCH, &CWatchDlg::OnStnClickedWatch)
+	ON_BN_CLICKED(IDC_BTN_LOCK, &CWatchDlg::OnBnClickedBtnLock)
+	ON_BN_CLICKED(IDC_BTN_UNLOCK, &CWatchDlg::OnBnClickedBtnUnlock)
 END_MESSAGE_MAP()
 
 
@@ -237,4 +239,17 @@ void CWatchDlg::OnOK()
 	// 重写：关闭回车键信息接收
 
 	//CDialog::OnOK();
+}
+
+void CWatchDlg::OnBnClickedBtnLock()
+{
+
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 7 << 1 | 1);
+}
+
+void CWatchDlg::OnBnClickedBtnUnlock()
+{
+	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
+	pParent->SendMessage(WM_SEND_PACKET, 8 << 1 | 1);
 }
