@@ -483,6 +483,5 @@ int main()
 		wprintf(L"错误: GetModuleHandle 失败\n");
 		nRetCode = 1;
 	}
-
 	return nRetCode;
 }
