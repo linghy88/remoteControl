@@ -57,6 +57,7 @@ CRemoteClientDlg::CRemoteClientDlg(CWnd* pParent /*=nullptr*/)
 	, m_serv_address(0)
 	, m_port(_T(""))
 	, m_hasData(false)
+	, m_isClosed(true)
 {
 	m_hIcon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
 }
@@ -120,7 +121,9 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	SetIcon(m_hIcon, TRUE);			// 设置大图标
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
-	m_serv_address = 0x7F000001; //127.0.0.1
+	//m_serv_address = 0x7F000001; //127.0.0.1
+	m_serv_address = 0xC0A8F483; // 192.168.244.131
+	//m_serv_address = 0x0A174422; // 10.23.68.34
 	m_port = "8889";
 	UpdateData(false); // 变量流到控件
 	m_dlgStatus.Create(IDD_DLG_STATUS);
@@ -444,6 +447,7 @@ void CRemoteClientDlg::OnDownloadFile()
 
 void CRemoteClientDlg::threadEntryWatchData(void* arg)
 {
+	
 	CRemoteClientDlg* thiz = (CRemoteClientDlg*)arg;
 	thiz->threadWatchData();
 	_endthread();
@@ -457,7 +461,7 @@ void CRemoteClientDlg::threadWatchData()
 	//	client = &CClientSocket::getInstance();
 	//} while (client == nullptr); // 循环直到成功
 	CClientSocket* client = &CClientSocket::getInstance();
-	for (;;) { // 等于while(true)
+	while (m_isClosed == false) { // 对话框没有关闭
 		if (m_hasData == false) {
 			CPacket pack(6, NULL, 0);
 			// 包含了初始化网络，1：自动关闭，表示只需要发送一个请求
@@ -489,7 +493,6 @@ void CRemoteClientDlg::threadWatchData()
 			Sleep(1);
 		}
 	}
-
 }
 
 // 删除文件
@@ -544,9 +547,13 @@ LRESULT CRemoteClientDlg::OnSendPacket(WPARAM wParam, LPARAM lParam)
 
 void CRemoteClientDlg::OnBnClickedBtnStartWatch()
 {
+	m_isClosed = false; // 开启监视线程
 	CWatchDlg dlg(this); // 实例化，开启定时
-	_beginthread(threadEntryWatchData, 0, this);
-	dlg.DoModal(); // 模态对话框
+	HANDLE hTread = (HANDLE)_beginthread(threadEntryWatchData, 0, this);
+	dlg.DoModal(); // 模态对话框,阻塞直到对话框关闭
+	m_isClosed = true; // 关闭监视线程
+	// 让主线程等 500ms，给线程足够的时间回收资源
+	WaitForSingleObject(hTread,500); 
 }
 
 void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent)

@@ -13,6 +13,8 @@ class CWatchDlg : public CDialog
 public:
 	CWatchDlg(CWnd* pParent = nullptr);   // 标准构造函数
 	virtual ~CWatchDlg();
+	int m_ObjWidth;
+	int m_ObjHeight;
 
 	// 对话框数据
 #ifdef AFX_DESIGN_TIME
@@ -36,4 +38,5 @@ public:
 	afx_msg void OnRButtonUp(UINT nFlags, CPoint point);
 	afx_msg void OnMouseMove(UINT nFlags, CPoint point);
 	afx_msg void OnStnClickedWatch();
+	virtual void OnOK();
 };

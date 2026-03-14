@@ -267,7 +267,7 @@ int SendScreen() {
     // hScreen：源DC（屏幕DC）
     // 0, 0：源DC的起始坐标
     // SRCCOPY：拷贝模式（直接复制像素，无透明/混合）
-    BitBlt(screen.GetDC(), 0, 0, nWidth, nHeight-60, hScreen, 0, 0, SRCCOPY); // 将屏幕DC的图像数据拷贝到CImage的DC中（核心截图操作）
+    BitBlt(screen.GetDC(), 0, 0, nWidth, nHeight, hScreen, 0, 0, SRCCOPY); // 将屏幕DC的图像数据拷贝到CImage的DC中（核心截图操作）
     ReleaseDC(NULL, hScreen); // 释放屏幕DC（系统资源必须释放）
 
     // 分配可移动的全局内存块（GMEM_MOVEABLE：内存可被系统移动）

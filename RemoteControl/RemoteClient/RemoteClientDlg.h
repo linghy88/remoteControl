@@ -43,6 +43,7 @@ public:
 	CTreeCtrl m_tree;
 	afx_msg void OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
 	CStatusDlg m_dlgStatus;
+	bool m_isClosed; // 监视对话框是否关闭
 private:
 	// 1:磁盘 2:文件信息 3:执行文件 4;下载文件 5:鼠标操作 6:发送屏幕
 	// 7:锁机 8:解锁 9:删除文件
