@@ -17,7 +17,7 @@ CCommand::CCommand() :thread_id(0)
 		{8,&CCommand::UnlockMachine},// 解锁
 		{9,&CCommand::DeleteLocalFile},// 删除
 		{2001,&CCommand::TestConn}, // 测试
-		{-1,NULL}
+		{-1,nullptr}
 	};
 	for (int i = 0; i < data->cmd; i++) {
 		m_mapFunction[data[i].cmd] = data[i].func;
@@ -25,8 +25,7 @@ CCommand::CCommand() :thread_id(0)
 	}
 }
 
-
-int CCommand::ExcuteCmd(int cmd)
+int CCommand::ExcuteCmd(int cmd, std::list<CPacket>& lstPackets, CPacket& inPack)
 {
 	auto it = m_mapFunction.find(cmd);
 	if (it == m_mapFunction.end()) {
@@ -34,7 +33,7 @@ int CCommand::ExcuteCmd(int cmd)
 		return -1;
 	}
 	CMDFUNC func = it->second;
-	return (this->*func)();
+	return (this->*func)(lstPackets, inPack); // 使用this，为func指向的成员函数提供对象
 }
 
 

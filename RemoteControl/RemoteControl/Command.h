@@ -1,27 +1,48 @@
 #pragma once
-#include<map>
-#include<io.h>
+#include <map>
+#include <io.h>
 #include <direct.h>
 #include <string>
-#include<atlimage.h>
-#include "ServerSocket.h"
-#include"LockInfoDialog.h"
-#include"Resource.h" // IDD_DIALOG_INFO
+#include <atlimage.h>
+#include <list>
+#include "Packet.h"
+#include "LockInfoDialog.h"
+#include "Resource.h" // IDD_DIALOG_INFO
+
 
 class CCommand
 {
 public:
 	CCommand();
 	~CCommand() {};
-	int ExcuteCmd(int cmd); // 执行命令
+	int ExcuteCmd(int, std::list<CPacket>&, CPacket&); // 执行命令
+
+	// 回调函数
+	// 外部调用RunCommand时，会传入this，void*接收;
+	// lstPackets：回传需要发送的数据包
+	// inPack：网络层处理好的CPacket
+	static void RunCommand(void* arg, int status,
+		std::list<CPacket>& lstPackets, CPacket& inPack) {
+		CCommand* thiz = (CCommand*)arg;
+		if (status > 0) {
+			int ret = thiz->ExcuteCmd(status, lstPackets, inPack);
+			if (ret != 0)
+				TRACE("执行命令失败,cmd=%d errno=%d\r\n", status, ret);
+		}
+		else {
+			MessageBox(NULL, _T("接入用户失败,自动尝试！"), _T("错误"),
+				MB_OK | MB_ICONERROR);
+		}
+	}
 protected:
-	using CMDFUNC = int(CCommand::*)(void); // 函数指针
-	std::map<int, CMDFUNC> m_mapFunction; // 命令号与函数映射表
-	CLockInfoDialog dlg; 
+	CLockInfoDialog dlg;
 	DWORD thread_id;
+
+	using CMDFUNC = int(CCommand::*)(std::list<CPacket>&, CPacket& inPack); // 函数指针
+	std::map<int, CMDFUNC> m_mapFunction; // 命令号与函数映射表
 protected:
 	// 获取设备信息（磁盘）
-	int GetDriveInfo() {
+	int GetDriveInfo(std::list<CPacket>& lstPackets, CPacket& inPack) {
 		std::string result;
 		for (int i = 1; i <= 26; ++i) {
 			if (_chdrive(i) == 0) { // 检查分区是否存在
@@ -31,23 +52,17 @@ protected:
 			}
 		}
 		CPacket pack(1, (BYTE*)result.c_str(), result.length());
-		//Dump((BYTE*)pack.GetData(), pack.size());
-		pack.dump();
-		CServerSocket::getInstance().SendData(pack);
+		lstPackets.emplace_back(pack);
 		return 0;
 	}
 
 	// 获取文件信息
-	int GetFileInfo() {
-		std::string strPath;
-		if (CServerSocket::getInstance().GetFilePath(strPath) == false) {
-			OutputDebugString(_T("命令错误：不是获取文件列表信息！"));
-			return -1;
-		}
+	int GetFileInfo(std::list<CPacket>& lstPackets, CPacket& inPack) {
+		std::string strPath = inPack.strData;
 		if (_chdir(strPath.c_str()) != 0) { // 改变目录失败：目录不存在
 			FileInfo finfo;
 			CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-			CServerSocket::getInstance().SendData(pack);
+			lstPackets.emplace_back(pack);
 			OutputDebugString(_T("无权限访问指定路径"));
 			return -2;
 		}
@@ -57,7 +72,7 @@ protected:
 			FileInfo finfo;
 			memset(&finfo, 0, sizeof(finfo));
 			CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-			CServerSocket::getInstance().SendData(pack);
+			lstPackets.emplace_back(pack);
 			OutputDebugString(_T("指定文件路径不存在"));
 			return -3;
 		}
@@ -72,8 +87,7 @@ protected:
 			memcpy(finfo.fileName, fileData.name, strlen(fileData.name) + 1); //拷贝'\0'
 			TRACE("[%s]\r\n", finfo.fileName);
 			CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-			//pack.dump();
-			CServerSocket::getInstance().SendData(pack); // 一个一个文件的发，提高用户交互
+			lstPackets.emplace_back(pack); // 一个一个文件的发，提高用户交互
 			count++;
 		} while (_findnext(hfind, &fileData) == 0);
 		TRACE("server count = %d\r\n", count);
@@ -82,15 +96,14 @@ protected:
 		memset(&finfo, 0, sizeof(finfo));
 		finfo.IsValid = FALSE;
 		CPacket pack(2, (BYTE*)&finfo, sizeof(finfo));
-		CServerSocket::getInstance().SendData(pack);
+		lstPackets.emplace_back(pack);
 		_findclose(hfind);
 		return 0;
 	}
 
 	// 运行指定文件
-	int RunFile() {
-		std::string strPath;
-		CServerSocket::getInstance().GetFilePath(strPath);
+	int RunFile(std::list<CPacket>& lstPackets, CPacket& inPack) {
+		std::string strPath = inPack.strData;
 		//调用系统默认程序打开文件 / URL / 目录
 		INT_PTR nRet = (INT_PTR)ShellExecuteA(NULL, NULL, strPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
 		if (nRet <= 32) {
@@ -102,15 +115,14 @@ protected:
 			return (int)nRet; // 失败码：2=文件未找到，3=路径未找到，5=权限拒绝等
 		}
 		CPacket pack(3, NULL, 0);
-		CServerSocket::getInstance().SendData(pack);
+		lstPackets.emplace_back(pack);
 		return 0;
 	}
 
 	// 下载指定文件
-	int DownloadFile() {
-		std::string strPath;
+	int DownloadFile(std::list<CPacket>& lstPackets, CPacket& inPack) {
+		std::string strPath = inPack.strData;
 		long long dataSize = 0; // 数据长度
-		CServerSocket::getInstance().GetFilePath(strPath);
 
 		FILE* pFile = NULL;
 		// 打开文件，准备发送到客户端，以读、二进制方式(文本模式不能打开二进制)打开
@@ -119,14 +131,14 @@ protected:
 		TRACE("%s\r\n", strPath.c_str());
 		if (err != 0) { // 打开失败
 			CPacket pack(4, (BYTE*)&dataSize, 8); // 发送空包
-			CServerSocket::getInstance().SendData(pack);
+			lstPackets.emplace_back(pack);
 			return -1;
 		}
 		if (pFile != NULL) {
 			fseek(pFile, 0, SEEK_END); // 文件指针移到末尾
 			dataSize = _ftelli64(pFile); // 从文件开始到文件指针的长度
 			CPacket head(4, (BYTE*)&dataSize, 8);
-			CServerSocket::getInstance().SendData(head); // 发送文件总长度，做进度条
+			lstPackets.emplace_back(head); // 发送文件总长度，做进度条
 			fseek(pFile, 0, SEEK_SET); // ！！！重新置为文件开头
 
 			char buf[1024]{};
@@ -134,21 +146,19 @@ protected:
 			do {
 				readlen = fread(buf, 1, 1024, pFile);
 				CPacket pack(4, (BYTE*)buf, readlen);
-				CServerSocket::getInstance().SendData(pack);
+				lstPackets.emplace_back(pack);
 			} while (readlen >= 1024); // 只要文件数据<1024，说明后续已经没有数据了
 		}
 		CPacket pack(4, NULL, 0);
-		CServerSocket::getInstance().SendData(pack);
+		lstPackets.emplace_back(pack);
 		fclose(pFile);
 		return 0;
 	}
 
-	int MouseEvent() {
+	int MouseEvent(std::list<CPacket>& lstPackets, CPacket& inPack) {
 		MouseEv mouse;
-		if (!CServerSocket::getInstance().GetMouseData(mouse)) {
-			OutputDebugString(_T("获取鼠标信息失败！"));
-			return -1;
-		}
+		memcpy(&mouse, inPack.strData.c_str(), sizeof(MouseEv));
+
 		TRACE("x:%d y:%d\r\n", mouse.ptXY.x, mouse.ptXY.y);
 		DWORD nFlags = 0;
 		// 低位表示按键
@@ -235,12 +245,12 @@ protected:
 			break;
 		}
 		CPacket pack(5, NULL, 0);
-		CServerSocket::getInstance().SendData(pack); // 发送结束消息给客户端
+		lstPackets.emplace_back(pack); // 发送结束消息给客户端
 		return 0;
 	}
 
 
-	int SendScreen() {
+	int SendScreen(std::list<CPacket>& lstPackets, CPacket& inPack) {
 		CImage screen; // 定义CImage对象,用于存储屏幕截图
 		HDC hScreen = ::GetDC(NULL); // 获取整个屏幕的设备上下文（DC），NULL表示截取整个屏幕
 		int nBitPerPixel = GetDeviceCaps(hScreen, BITSPIXEL); // 获取屏幕设备的属性：每个像素的位数（如24/32位）
@@ -277,7 +287,7 @@ protected:
 			PBYTE pData = (PBYTE)GlobalLock(hMem); // 锁定全局内存块，获取数据起始地址（可读写）
 			SIZE_T size = GlobalSize(hMem);
 			CPacket pack(6, pData, size);
-			CServerSocket::getInstance().SendData(pack);
+			lstPackets.emplace_back(pack);
 			GlobalUnlock(hMem);
 		}
 		screen.ReleaseDC();
@@ -344,40 +354,38 @@ protected:
 	}
 
 
-	int LockMachine()
+	int LockMachine(std::list<CPacket>& lstPackets, CPacket& inPack)
 	{
 		if ((dlg.m_hWnd == NULL) || (dlg.m_hWnd == INVALID_HANDLE_VALUE)) {
 			_beginthread(&CCommand::entryThreadLock, 0, this);
 		}
 		CPacket pack(7, NULL, 0);
-		CServerSocket::getInstance().SendData(pack);
+		lstPackets.emplace_back(pack);
 		return 0;
 	}
 
-	int UnlockMachine()
+	int UnlockMachine(std::list<CPacket>& lstPackets, CPacket& inPack)
 	{
 		// 线程间传递信息，GetMessage只能获取本线程信息
 		PostThreadMessage(thread_id, WM_KEYDOWN, 0x0000001b, 0x00010001);
 		CPacket pack(8, NULL, 0);
-		CServerSocket::getInstance().SendData(pack);
+		lstPackets.emplace_back(pack);
 		return 0;
 	}
 
-	int DeleteLocalFile()
+	int DeleteLocalFile(std::list<CPacket>& lstPackets, CPacket& inPack)
 	{
-		std::string filePath;
-		CServerSocket::getInstance().GetFilePath(filePath);
+		std::string filePath = inPack.strData;
 		DeleteFile((LPCSTR)filePath.c_str());
 		CPacket pack(9, NULL, 0);
-		CServerSocket::getInstance().SendData(pack);
+		lstPackets.emplace_back(pack);
 		return 0;
 	}
 
-	int TestConn()
+	int TestConn(std::list<CPacket>& lstPackets, CPacket& inPack)
 	{
 		CPacket pack(2001, NULL, 0);
-		CServerSocket::getInstance().SendData(pack);
-		TRACE("服务端接收成功\r\n");
+		lstPackets.emplace_back(pack);
 		return 0;
 	}
 };

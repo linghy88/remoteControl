@@ -36,30 +36,14 @@ int main()
 		else
 		{
 			CCommand CCmd;
-			CServerSocket& server = CServerSocket::getInstance();
-			int count = 0;
-
-			if (server.InitScoket() == false) {
+			int ret = CServerSocket::getInstance().Run(&CCommand::RunCommand,&CCmd);
+			switch (ret) {
+			case -1:
 				MessageBox(NULL, _T("网络初始化失败，请检查网络状态！"), _T("错误"), MB_OK | MB_ICONERROR);
 				exit(0);
-			}
-			while (true) {
-				while (server.AcceptClient() == false) {
-					if (count == 3) {
-						MessageBox(NULL, _T("多次接入用户失败，结束程序！"), _T("错误"), MB_OK | MB_ICONERROR);
-						exit(0);
-					}
-					MessageBox(NULL, _T("接入用户失败,自动尝试！"), _T("错误"), MB_OK | MB_ICONERROR);
-					count++;
-				}
-				int cmd = server.DealCommand(); // 获取命令
-				TRACE("DealCommand:cmd = %d\r\n", cmd);
-				if (cmd > 0) {
-					int res = CCmd.ExcuteCmd(cmd);
-					if (res != 0)
-						TRACE("执行命令失败,cmd=%d errno=%d\r\n", server.GetCpacket().sCmd, res);
-				}
-				server.CloseClient(); // 关闭客户端套接字，实现短连接
+			case -2:
+				MessageBox(NULL, _T("多次接入用户失败，结束程序！"), _T("错误"), MB_OK | MB_ICONERROR);
+				exit(0);
 			}
 		}
 	}
