@@ -363,7 +363,10 @@ void CRemoteClientDlg::threadDownloadFile()
 	CString strFile = m_list.GetItemText(mark, 0);
 	// 打开文件选择对话框
 	CFileDialog dlg(TRUE, "*", strFile, OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, NULL, this);
-	if (dlg.DoModal() != IDOK) return; // 用户没有选择文件，直接返回
+	if (dlg.DoModal() != IDOK) {
+		m_dlgStatus.ShowWindow(SW_HIDE); // 下载完成/失败，就隐藏窗口
+		return; // 用户没有选择文件，直接返回
+	}
 
 	CClientSocket& client = CClientSocket::getInstance();
 	FILE* pFile = NULL;

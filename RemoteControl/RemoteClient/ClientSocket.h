@@ -204,8 +204,22 @@ public:
 		if (m_clnt == -1) return -1;
 		char* buf = m_buffer.data();
 		static size_t index = 0; // 记录缓冲区数据长度
+		static int readlen = 0;
 		while (true) {
-			int readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0);
+			if (index > 0) {
+				readlen = index;
+				m_pack = CPacket((BYTE*)buf, readlen);
+				if (readlen > 0) {
+					// mommove相比于memcpy可以安全处理重叠区域
+					// 将没有使用的空间移动到buf前端，即清除使用的空间 
+					if (index >= readlen)
+						memmove(buf, buf + readlen, index - readlen);
+					index -= readlen;
+					return m_pack.sCmd;
+				}
+			}
+				
+			readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0);
 			if ((readlen <= 0) && index <= 0) { // 读完 && 数据处理完
 				index = 0;
 				return -1;

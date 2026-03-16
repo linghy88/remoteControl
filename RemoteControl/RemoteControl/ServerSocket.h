@@ -27,18 +27,19 @@ public:
 		int count = 0;
 		if (res == false) return -1;
 		while (true) { // Accept
-			while (AcceptClient() == false) {
+			if(AcceptClient() == false) {
 				if (count == 3) return -2;
 				count++;
 			}
-		}
-		int ret = DealCommand(); // 接收数据，解包
-		if (ret > 0) {
+			int ret = DealCommand(); // 接收数据，解包
 			std::list<CPacket> lstPackets;
-			m_callBack(arg, ret,lstPackets,m_pack);
-			while (lstPackets.size() > 0) {
-				SendData(lstPackets.front()); // 发送包
-				lstPackets.pop_front(); // 删除包
+			if (ret > 0) {
+				m_callBack(arg, ret,lstPackets,m_pack);
+				while (lstPackets.size() > 0) {
+					TRACE("lstPackets.size():%d\r\n", lstPackets.size());
+					SendData(lstPackets.front()); // 发送包
+					lstPackets.pop_front(); // 删除包
+				}
 			}
 		}
 		CloseClient();
@@ -55,9 +56,6 @@ public:
 		return send(m_clnt, pack.GetData(), pack.nLength + 6, 0) > 0 ? true : false;
 	}
 	
-	const CPacket& GetCpacket() {
-		return m_pack;
-	}
 	void CloseClient() {
 		TRACE("用户断开：%d\r\n", m_clnt);
 		closesocket(m_clnt);

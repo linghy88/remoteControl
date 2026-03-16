@@ -19,7 +19,7 @@ CCommand::CCommand() :thread_id(0)
 		{2001,&CCommand::TestConn}, // ≤‚ ‘
 		{-1,nullptr}
 	};
-	for (int i = 0; i < data->cmd; i++) {
+	for (int i = 0; data[i].cmd != -1; i++) {
 		m_mapFunction[data[i].cmd] = data[i].func;
 		//m_mapFunction.insert(std::pair<int, CMDFUNC>(data[i].cmd, data[i].func));
 	}
