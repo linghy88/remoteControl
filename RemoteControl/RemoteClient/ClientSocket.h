@@ -207,7 +207,7 @@ public:
 		static int readlen = 0;
 		while (true) {
 			if (index > 0) {
-				readlen = index;
+				readlen = (int)index;
 				m_pack = CPacket((BYTE*)buf, readlen);
 				if (readlen > 0) {
 					// mommove相比于memcpy可以安全处理重叠区域

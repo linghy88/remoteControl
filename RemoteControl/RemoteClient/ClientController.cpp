@@ -1,0 +1,111 @@
+#include "pch.h"
+#include "ClientController.h"
+
+// 定义
+std::map<UINT, CClientController::MSGFUNC> CClientController::m_mapFunc;
+
+CClientController& CClientController::getInstance()
+{
+	struct
+	{
+		UINT msg;
+		MSGFUNC msgfunc;
+	}msgTable[]{
+		{WM_SEND_PACK,&CClientController::OnSendPack},
+		{WM_SEND_DATA,&CClientController::OnSendData},
+		{WM_SHOW_STATUS,&CClientController::OnShowStatus},
+		{WM_SHOW_WATCH,&CClientController::OnShowWatch},
+		{ (UINT) - 1,nullptr}
+	};
+	for (int i = 0; msgTable[i].msgfunc != nullptr; ++i) {
+		m_mapFunc[msgTable[i].msg] = msgTable[i].msgfunc;
+	}
+	static CClientController m_control;
+	return m_control;
+}
+
+int CClientController::InitController()
+{
+	m_hEvent = (HANDLE)_beginthreadex(nullptr, 0, threadEntry,
+		this, NULL, &m_threadId);
+	m_statusDlg.Create(IDD_DLG_STATUS, &m_remoteDlg);
+	m_watchDlg.Create(IDD_DLG_WATCH, &m_remoteDlg);
+	return 0;
+}
+
+int CClientController::Invoke(CWnd* m_pMainWnd)
+{
+	m_pMainWnd = &m_remoteDlg;
+	return (int)m_remoteDlg.DoModal();
+}
+
+unsigned __stdcall CClientController::threadEntry(void* arg)
+{
+	CClientController* thiz = (CClientController*)arg;
+	thiz->threadFunc();
+	_endthreadex(0);
+	return 0;
+}
+
+LRESULT CClientController::SendMessage(MSG msg)
+{
+	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+	if (hEvent == nullptr) return -2; // 创建失败
+	MSGINFO info = MSGINFO(msg);
+	PostThreadMessage(m_threadId, WM_SEND_MESSAGE, (WPARAM)&info, (LPARAM)&hEvent);
+	WaitForSingleObject(hEvent, INFINITE); // 无限制等待唤醒
+	return info.result;
+}
+
+void CClientController::threadFunc()
+{
+	MSG msg;
+	while(::GetMessage(&msg, NULL, 0, 0)) {
+		TranslateMessage(&msg);
+		DispatchMessage(&msg);
+		
+		if (msg.message == WM_SEND_MESSAGE) { // 自定义消息
+			MSGINFO* pMsgInfo = (MSGINFO*)msg.wParam;
+			HANDLE* hEvent = (HANDLE*)msg.lParam;
+			auto it = m_mapFunc.find(pMsgInfo->msg.message); // 查找消息函数
+			if (it != m_mapFunc.end()) { 
+				(this->*it->second)(pMsgInfo->msg.message, // 执行
+					pMsgInfo->msg.wParam, pMsgInfo->msg.lParam);
+			}
+			else {
+				pMsgInfo->result = -1; // 未找到消息：即未注册消息在 映射表
+			}
+			SetEvent(hEvent); // 将句柄设置为触发状态，唤醒等待线程
+		}
+		else {
+			auto it = m_mapFunc.find(msg.message);
+			if(it != m_mapFunc.end()) {
+				(this->*it->second)(msg.message, msg.wParam, msg.lParam);
+			}
+		}	
+	}
+}
+
+LRESULT CClientController::OnSendPack(UINT Msg, WPARAM wParam, LPARAM lParam)
+{
+	return LRESULT();
+}
+
+LRESULT CClientController::OnSendData(UINT Msg, WPARAM wParam, LPARAM lParam)
+{
+	return LRESULT();
+}
+
+LRESULT CClientController::OnShowStatus(UINT Msg, WPARAM wParam, LPARAM lParam)
+{
+	m_statusDlg.ShowWindow(SW_SHOW);
+	return LRESULT();
+}
+
+LRESULT CClientController::OnShowWatch(UINT Msg, WPARAM wParam, LPARAM lParam)
+{
+	return m_watchDlg.DoModal();
+}
+
+
+

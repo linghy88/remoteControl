@@ -221,7 +221,7 @@ void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 		if (c == ',') {
 			dr += ":"; // 磁盘下面以“:”结束
 			HTREEITEM hTemp = m_tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST); // 追加到根目录的最后
-			m_tree.InsertItem(NULL, hTemp, TVI_LAST); // 添加一个空目录在下面
+			m_tree.InsertItem(_T(""), hTemp, TVI_LAST); // 添加一个空目录在下面
 			dr.clear();
 			continue;
 		}
@@ -282,7 +282,7 @@ void CRemoteClientDlg::LoadFileInfo()
 				continue;
 			}
 			HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, hTreeSelect, TVI_LAST);
-			m_tree.InsertItem(NULL, hTemp, TVI_LAST);
+			m_tree.InsertItem(_T(""), hTemp, TVI_LAST);
 			count++;
 		}
 		else { // 文件
