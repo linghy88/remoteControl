@@ -69,7 +69,7 @@ void CClientController::threadFunc()
 			HANDLE* hEvent = (HANDLE*)msg.lParam;
 			auto it = m_mapFunc.find(pMsgInfo->msg.message); // 查找消息函数
 			if (it != m_mapFunc.end()) { 
-				(this->*it->second)(pMsgInfo->msg.message, // 执行
+				pMsgInfo->result = (this->*it->second)(pMsgInfo->msg.message, // 执行
 					pMsgInfo->msg.wParam, pMsgInfo->msg.lParam);
 			}
 			else {
@@ -88,12 +88,15 @@ void CClientController::threadFunc()
 
 LRESULT CClientController::OnSendPack(UINT Msg, WPARAM wParam, LPARAM lParam)
 {
-	return LRESULT();
+	CPacket* pack = (CPacket*)wParam;
+	return CClientSocket::getInstance().SendData(*pack);
 }
 
 LRESULT CClientController::OnSendData(UINT Msg, WPARAM wParam, LPARAM lParam)
 {
-	return LRESULT();
+	char* data = (char*)wParam;
+	int size = (int)lParam;
+	return CClientSocket::getInstance().SendData(data,size);
 }
 
 LRESULT CClientController::OnShowStatus(UINT Msg, WPARAM wParam, LPARAM lParam)
@@ -107,5 +110,87 @@ LRESULT CClientController::OnShowWatch(UINT Msg, WPARAM wParam, LPARAM lParam)
 	return m_watchDlg.DoModal();
 }
 
+void CClientController::threadEntryDownloadFile(void* arg) {
+	CClientController* thiz = (CClientController*)arg;
+	thiz->threadDownloadFile();
+	_endthread();
+}
 
+void CClientController::threadDownloadFile() {
+	FILE* pFile = NULL;
+	errno_t err = fopen_s(&pFile, m_localFile, "wb+");
+	if (err != 0) {
+		m_remoteDlg.EndWaitCursor();
+		AfxMessageBox("打开文件失败");
+		m_statusDlg.ShowWindow(SW_HIDE); // 下载完成/失败，就隐藏窗口
+		CloseSock();
+		return;
+	}
+	do {
+		// 使用消息ID对应的函数，并传入参数⑤
+		int ret = SendCommandPack(4, false, (BYTE*)(LPCSTR)m_remoteFile, m_localFile.GetLength());
+		if (ret < 0) {
+			TRACE("ret = %d\r\n", ret);
+			AfxMessageBox("下载文件失败");
+			break;
+		}
+
+		long long nLength = *(long long*)GetCpacket().strData.c_str(); // 获取长度
+		if (nLength == 0) {
+			AfxMessageBox("文件下载失败或者文件为空");
+			break;
+		}
+		long long count = 0;
+
+		do {
+			ret = DealCommand();
+			if (ret < 0) {
+				TRACE("ret = %d\r\n", ret);
+				AfxMessageBox("处理文件数据失败");
+				fclose(pFile);
+				m_statusDlg.ShowWindow(SW_HIDE);
+				CloseSock();
+				m_remoteDlg.EndWaitCursor();
+				return;
+			}
+			// 写入文件
+			size_t wLen = fwrite(GetCpacket().strData.c_str(), 1, GetCpacket().strData.size(), pFile);
+			count += (long long)wLen;
+		} while (count < nLength);
+		m_remoteDlg.MessageBox("下载完成", "完成");
+	} while (0);
+
+	if (pFile) {
+		fclose(pFile);
+	}
+	m_statusDlg.ShowWindow(SW_HIDE);
+	CloseSock();
+	m_remoteDlg.EndWaitCursor();
+}
+
+void CClientController::threadEntryWatchData(void* arg) {
+	CClientController* thiz = (CClientController*)arg;
+	thiz->threadWatchData();
+	_endthread();
+}
+
+void CClientController::threadWatchData() {
+	Sleep(50);
+	while (m_isClosed == false) { // 对话框没有关闭
+		if (m_remoteDlg.isHasData() == false) {
+			// 包含了初始化网络，1：自动关闭，表示只需要发送一个请求
+			int ret = SendCommandPack(6);
+			if (ret == 6) {
+				if (GetImage(m_remoteDlg.GetImage()) == 0) {
+					m_remoteDlg.SetDataStatus(true);
+				}
+				else {
+					TRACE("获取图片失败!\r\n");
+				}
+			}
+		}
+		// 避免SendData时，客户端连接异常断开，导致CPU无限循环发CPacket
+		Sleep(1);
+	}
+}
 

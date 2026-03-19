@@ -178,15 +178,15 @@ public:
 		static CClientSocket m_instance; // c++11之后，静态变量是线程安全的
 		return m_instance;
 	}
-	bool InitScoket(int nIP, int nPort) {
+	bool InitScoket() {
 		if (m_clnt != INVALID_SOCKET) CloseSock();
 		m_clnt = socket(PF_INET, SOCK_STREAM, 0);
 		sockaddr_in serv_adr;
 		memset(&serv_adr, 0, sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
-		serv_adr.sin_port = htons(nPort);
+		serv_adr.sin_port = htons(m_port);
 		//serv_adr.sin_addr.s_addr = inet_addr("127.0.0.1");
-		serv_adr.sin_addr.s_addr = htonl(nIP);
+		serv_adr.sin_addr.s_addr = htonl(m_ip);
 		if (serv_adr.sin_addr.s_addr == INADDR_NONE) {
 			AfxMessageBox("指定的IP不存在");
 			return false;
@@ -218,7 +218,7 @@ public:
 					return m_pack.sCmd;
 				}
 			}
-				
+
 			readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0);
 			if ((readlen <= 0) && index <= 0) { // 读完 && 数据处理完
 				index = 0;
@@ -281,14 +281,20 @@ public:
 		m_clnt = INVALID_SOCKET;
 	}
 
+	void UpdataAddress(int ip, int port) {
+		m_ip = ip;
+		m_port = port;
+	}
+
 private:
+	int m_port, m_ip;
 	SOCKET m_clnt;
 	CPacket m_pack;
 	std::vector<char> m_buffer;
 	CClientSocket& operator=(const CClientSocket& ss) = delete; // 赋值构造
 	CClientSocket(const CClientSocket& ss) = delete; // 拷贝构造
 
-	CClientSocket() {
+	CClientSocket() :m_ip(INADDR_ANY), m_port(0) {
 		if (!InitScokEnv()) {
 			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);
 			exit(0);
