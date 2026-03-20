@@ -7,13 +7,14 @@ class CClientTool
 {
 public:
 	static int Bytes2Image(CImage& image, const std::string& strData) {
-		IStream* pStream = NULL; // 流
-		HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, 0); // 内存块
+		HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, strData.length()); // 内存块
+		// 内存分配失败直接返回
 		if (hMem == NULL) {
-			Sleep(1); // 同下
-			pStream->Release();
-			return -1;;
+			TRACE("内存分配失败\r\n");
+			return -1;
 		}
+		IStream* pStream = NULL; // 流
+		
 		// 创建基于内存块的流对象
 		HRESULT hRet = CreateStreamOnHGlobal(hMem, TRUE, &pStream);
 		if (hRet == S_OK) {
@@ -25,12 +26,12 @@ public:
 			image.Load(pStream); // 加载到缓存(image变量)
 		}
 		else {
-			pStream->Release();
+			// [修复点] 创建流失败时，流并没有接管内存，需要手动释放 hMem
+			GlobalFree(hMem);
 			return -1;
 		}
 		pStream->Release();
 		return hRet;
 	}
-	
 };
 

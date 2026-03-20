@@ -49,15 +49,10 @@ END_MESSAGE_MAP()
 
 
 // CRemoteClientDlg 对话框
-
-
-
 CRemoteClientDlg::CRemoteClientDlg(CWnd* pParent /*=nullptr*/)
 	: CDialogEx(IDD_REMOTECLIENT_DIALOG, pParent)
 	, m_serv_address(0)
 	, m_port(_T(""))
-	, m_hasData(false)
-	, m_isClosed(true)
 {
 	m_hIcon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
 }
@@ -121,16 +116,15 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	SetIcon(m_hIcon, TRUE);			// 设置大图标
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
-	//m_serv_address = 0x7F000001; //127.0.0.1
-	m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
+	m_serv_address = 0x7F000001; //127.0.0.1
+	//m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
 	m_port = "8889";
-	UpdateData(); // 将控件数据流向绑定的变量，如下两个
+	//UpdateData(); // 将控件数据流向绑定的变量，如下两个
 	CClientController& Controller = CClientController::getInstance();
 	Controller.UpdateAddress(m_serv_address, atoi(m_port));
 	UpdateData(false); // 变量流到控件
 	m_dlgStatus.Create(IDD_DLG_STATUS);
 	m_dlgStatus.ShowWindow(SW_HIDE);
-	m_hasData = false;// 初始化为没有数据
 
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }

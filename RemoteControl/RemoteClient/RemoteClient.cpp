@@ -1,92 +1,70 @@
-﻿
-// RemoteClient.cpp: 定义应用程序的类行为。
-//
-
-#include "pch.h"
+﻿// RemoteClient.cpp: 定义应用程序的类行为。
+#include "pch.h"          // 预编译头必须最前
 #include "framework.h"
 #include "RemoteClient.h"
 #include "ClientController.h"
 
+// ========== 全局启用 DEBUG_NEW（自定义代码生效） ==========
 #ifdef _DEBUG
-#define new DEBUG_NEW
+#define new DEBUG_NEW  // 仅对后续自定义代码生效
 #endif
 
-
 // CRemoteClientApp
-
 BEGIN_MESSAGE_MAP(CRemoteClientApp, CWinApp)
 	ON_COMMAND(ID_HELP, &CWinApp::OnHelp)
 END_MESSAGE_MAP()
 
-
 // CRemoteClientApp 构造
-
 CRemoteClientApp::CRemoteClientApp()
 {
-	// 支持重新启动管理器
 	m_dwRestartManagerSupportFlags = AFX_RESTART_MANAGER_SUPPORT_RESTART;
-
-	// TODO: 在此处添加构造代码，
-	// 将所有重要的初始化放置在 InitInstance 中
 }
 
-
 // 唯一的 CRemoteClientApp 对象
-
 CRemoteClientApp theApp;
 
-
 // CRemoteClientApp 初始化
-
 BOOL CRemoteClientApp::InitInstance()
 {
-	// 如果应用程序存在以下情况，Windows XP 上需要 InitCommonControlsEx()
-	// 使用 ComCtl32.dll 版本 6 或更高版本来启用可视化方式，
-	//则需要 InitCommonControlsEx()。  否则，将无法创建窗口。
+	// 1. 启用 CRT + MFC 内存检测（核心配置）
+	_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
+	_CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_DEBUG); // 强制输出到调试窗口
+	AfxEnableMemoryTracking(TRUE); // MFC 内存跟踪
+
+	//_CrtSetBreakAlloc(987); // 替换成你报告里的重点ID，比如988、987
+
+	// 2. 临时恢复原始 new（解决 CShellManager 编译错误）
+#pragma push_macro("new")
+#undef new
+
+// MFC 公共控件初始化
 	INITCOMMONCONTROLSEX InitCtrls;
 	InitCtrls.dwSize = sizeof(InitCtrls);
-	// 将它设置为包括所有要在应用程序中使用的
-	// 公共控件类。
 	InitCtrls.dwICC = ICC_WIN95_CLASSES;
 	InitCommonControlsEx(&InitCtrls);
 
 	CWinApp::InitInstance();
-
-
 	AfxEnableControlContainer();
 
-	// 创建 shell 管理器，以防对话框包含
-	// 任何 shell 树视图控件或 shell 列表视图控件。
-	CShellManager *pShellManager = new CShellManager;
+	// ✅ MFC 类用原始 new，无编译错误
+	CShellManager* pShellManager = new CShellManager;
 
-	// 激活“Windows Native”视觉管理器，以便在 MFC 控件中启用主题
 	CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(CMFCVisualManagerWindows));
-
-	// 标准初始化
-	// 如果未使用这些功能并希望减小
-	// 最终可执行文件的大小，则应移除下列
-	// 不需要的特定初始化例程
-	// 更改用于存储设置的注册表项
-	// TODO: 应适当修改该字符串，
-	// 例如修改为公司或组织名
 	SetRegistryKey(_T("应用程序向导生成的本地应用程序"));
 
-	//CRemoteClientDlg dlg;
-	//m_pMainWnd = &dlg;
-	//INT_PTR nResponse = dlg.DoModal();
+	// 3. 恢复 DEBUG_NEW（自定义代码继续检测）
+#pragma pop_macro("new")
 
-	// 由控制层管理
+// ✅ 自定义代码：DEBUG_NEW 生效，可定位泄漏
 	CClientController::getInstance().InitController();
 	INT_PTR nResponse = CClientController::getInstance().Invoke(m_pMainWnd);
 	if (nResponse == IDOK)
 	{
-		// TODO: 在此放置处理何时用
-		//  “确定”来关闭对话框的代码
+		// TODO: 处理确定逻辑
 	}
 	else if (nResponse == IDCANCEL)
 	{
-		// TODO: 在此放置处理何时用
-		//  “取消”来关闭对话框的代码
+		// TODO: 处理取消逻辑
 	}
 	else if (nResponse == -1)
 	{
@@ -94,18 +72,16 @@ BOOL CRemoteClientApp::InitInstance()
 		TRACE(traceAppMsg, 0, "警告: 如果您在对话框上使用 MFC 控件，则无法 #define _AFX_NO_MFC_CONTROLS_IN_DIALOGS。\n");
 	}
 
-	// 删除上面创建的 shell 管理器。
+	// 清理 MFC 类对象
 	if (pShellManager != nullptr)
 	{
 		delete pShellManager;
 	}
 
+
 #if !defined(_AFXDLL) && !defined(_AFX_NO_MFC_CONTROLS_IN_DIALOGS)
 	ControlBarCleanUp();
 #endif
 
-	// 由于对话框已关闭，所以将返回 FALSE 以便退出应用程序，
-	//  而不是启动应用程序的消息泵。
 	return FALSE;
 }
-

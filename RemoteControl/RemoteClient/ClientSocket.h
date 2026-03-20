@@ -220,7 +220,7 @@ public:
 			}
 
 			readlen = recv(m_clnt, buf + index, (int)(BUF_SIZE - index), 0);
-			if ((readlen <= 0) && index <= 0) { // 读完 && 数据处理完
+			if ((readlen <= 0) && (int)index <= 0) { // 读完 && 数据处理完
 				index = 0;
 				return -1;
 			}
@@ -300,11 +300,13 @@ private:
 			exit(0);
 		}
 		m_buffer.resize(BUF_SIZE);
-		memset((void*)m_buffer.data(), 0, sizeof(m_buffer));
+		memset((void*)m_buffer.data(), 0, m_buffer.size());
 	}
 
 	~CClientSocket() {
 		closesocket(m_clnt);
+		m_buffer.clear();
+		m_buffer.shrink_to_fit();
 		WSACleanup(); // 关闭资源
 	}
 

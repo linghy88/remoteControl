@@ -6,13 +6,17 @@
 #include "afxdialogex.h"
 #include "WatchDlg.h"
 #include "RemoteClientDlg.h"
+#include "ClientController.h"
+#include "ClientTool.h"
 
 // CWatchDlg 对话框
 
 IMPLEMENT_DYNAMIC(CWatchDlg, CDialog)
 
 CWatchDlg::CWatchDlg(CWnd* pParent /*=nullptr*/)
-	: CDialog(IDD_DLG_WATCH, pParent)
+	: CDialog(IDD_DLG_WATCH, pParent),
+	m_ObjHeight(-1),
+	m_ObjWidth(-1)
 {
 
 }
@@ -64,8 +68,9 @@ BOOL CWatchDlg::OnInitDialog()
 	CDialog::OnInitDialog();
 
 	SetTimer(0, 10, NULL); // 10ms发送一个WM_TIMER消息，取数据
-	m_ObjHeight = -1;
+	/*m_ObjHeight = -1;
 	m_ObjWidth = -1;
+	m_hasData = false;*/
 	return TRUE;  // return TRUE unless you set the focus to a control
 	// 异常: OCX 属性页应返回 FALSE
 }
@@ -74,8 +79,8 @@ void CWatchDlg::OnTimer(UINT_PTR nIDEvent)
 {
 	if (nIDEvent == 0) {
 		// 获取启动该对话框的主窗口（CRemoteClientDlg）的指针
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		if (pParent->isHasData()) {
+		CClientController* pParent = (CClientController*)GetParent();
+		if (isHasData() == true) {
 			CRect rect;
 			m_picture.GetWindowRect(rect);
 			HDC hdc = m_picture.GetDC()->GetSafeHdc();
@@ -84,16 +89,19 @@ void CWatchDlg::OnTimer(UINT_PTR nIDEvent)
 			// 【关键修复 2】：配合 HALFTONE 使用，防止画刷起点错位导致的花屏
 			SetBrushOrgEx(hdc, 0, 0, NULL);
 			// 将数据拷贝到image
-			pParent->GetImage().StretchBlt(hdc, 0, 0, rect.Width(), rect.Height(), SRCCOPY);
+			CImage image;
+			CClientTool::Bytes2Image(image,pParent->GetCpacket().strData);
+			/*pParent->FlushImage(image);*/
+			image.StretchBlt(hdc, 0, 0, rect.Width(), rect.Height(), SRCCOPY);
 			// 获取图像长宽
 			if ((m_ObjWidth == -1) || (m_ObjHeight == -1)) {
-				m_ObjWidth = pParent->GetImage().GetWidth();
-				m_ObjHeight = pParent->GetImage().GetHeight();
+				m_ObjWidth = image.GetWidth();
+				m_ObjHeight = image.GetHeight();
 			}
-			pParent->GetImage().GetWidth();
+			image.GetWidth();
 			m_picture.InvalidateRect(NULL);
-			pParent->GetImage().Destroy();
-			pParent->SetDataStatus(); // 设为false，即没有数据，被取走了
+			image.Destroy();
+			SetDataStatus(); // 设为false，即没有数据，被取走了
 		}
 	}
 	CDialog::OnTimer(nIDEvent);
@@ -112,8 +120,7 @@ void CWatchDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
 		mouse.nButton = 1; // 左键
 		mouse.nAction = 2; // 双击
 		// 包
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
 	}
 	CDialog::OnLButtonDblClk(nFlags, point);
 }
@@ -131,8 +138,7 @@ void CWatchDlg::OnStnClickedWatch()
 		mouse.nButton = 1; // 左键
 		mouse.nAction = 1; // 单击
 		// 包
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
 	}
 }
 
@@ -146,8 +152,7 @@ void CWatchDlg::OnLButtonDown(UINT nFlags, CPoint point)
 		mouse.nButton = 1; // 左键
 		mouse.nAction = 4; // 按下
 		// 包
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
 	}
 	CDialog::OnLButtonDown(nFlags, point);
 }
@@ -162,8 +167,7 @@ void CWatchDlg::OnLButtonUp(UINT nFlags, CPoint point)
 		mouse.nButton = 1; // 左键
 		mouse.nAction = 8; // 松开
 		// 包
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
 	}
 	CDialog::OnLButtonUp(nFlags, point);
 }
@@ -178,8 +182,7 @@ void CWatchDlg::OnRButtonDblClk(UINT nFlags, CPoint point)
 		mouse.nButton = 2; // 右键
 		mouse.nAction = 2; // 双击
 		// 包
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
 	}
 	CDialog::OnRButtonDblClk(nFlags, point);
 }
@@ -194,8 +197,7 @@ void CWatchDlg::OnRButtonDown(UINT nFlags, CPoint point)
 		mouse.nButton = 2; // 右键
 		mouse.nAction = 4; // 按下
 		// 包
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
 	}
 	CDialog::OnRButtonDown(nFlags, point);
 }
@@ -210,8 +212,7 @@ void CWatchDlg::OnRButtonUp(UINT nFlags, CPoint point)
 		mouse.nButton = 2; // 右键
 		mouse.nAction = 8; // 松开
 		// 包
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
 	}
 	CDialog::OnRButtonUp(nFlags, point);
 }
@@ -226,8 +227,7 @@ void CWatchDlg::OnMouseMove(UINT nFlags, CPoint point)
 		mouse.nAction = 0; // 无按键
 		mouse.nButton = 8; // 移动
 		// 包
-		CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-		pParent->SendMessage(WM_SEND_PACKET, 5 << 1 | 1, (LPARAM)&mouse);
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
 	}
 	CDialog::OnMouseMove(nFlags, point);
 }
@@ -243,13 +243,10 @@ void CWatchDlg::OnOK()
 
 void CWatchDlg::OnBnClickedBtnLock()
 {
-
-	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-	pParent->SendMessage(WM_SEND_PACKET, 7 << 1 | 1);
+	CClientController::getInstance().SendCommandPack(7);
 }
 
 void CWatchDlg::OnBnClickedBtnUnlock()
 {
-	CRemoteClientDlg* pParent = (CRemoteClientDlg*)GetParent();
-	pParent->SendMessage(WM_SEND_PACKET, 8 << 1 | 1);
+	CClientController::getInstance().SendCommandPack(8);
 }

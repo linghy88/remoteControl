@@ -15,12 +15,17 @@ public:
 	virtual ~CWatchDlg();
 	int m_ObjWidth;
 	int m_ObjHeight;
-
+	bool isHasData() const {
+		return m_hasData;
+	}
+	void SetDataStatus(bool hasData = false) {
+		m_hasData = hasData;
+	}
 	// 对话框数据
 #ifdef AFX_DESIGN_TIME
 	enum { IDD = IDD_DLG_WATCH };
 #endif
-
+	
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV 支持
 
@@ -41,4 +46,6 @@ public:
 	virtual void OnOK();
 	afx_msg void OnBnClickedBtnLock();
 	afx_msg void OnBnClickedBtnUnlock();
+private:
+	bool m_hasData; // 缓冲区是否有数据
 };
