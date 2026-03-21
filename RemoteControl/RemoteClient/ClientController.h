@@ -8,8 +8,6 @@
 #include"pch.h"
 #include<map>
 
-#define WM_SEND_PACK (WM_USER+1) // 发送包
-#define	WM_SEND_DATA (WM_USER+2) // 发送消息
 #define WM_SHOW_STATUS (WM_USER+3) // 展示文件下载状态对话框
 #define WM_SHOW_WATCH (WM_USER+4) // 展示监视对话框
 #define WM_SEND_MESSAGE (WM_USER+0x1000) // 自定义消息
@@ -42,7 +40,7 @@ public:
 	// 7:锁机 8:解锁 9:删除文件
 	// 返回值是cmd，-1:错误
 	int SendCommandPack(int nCmd, bool isAutoClose = true,
-		BYTE* pData = nullptr, size_t nLength = 0);
+		BYTE* pData = nullptr, size_t nLength = 0, std::list<CPacket>* lstPack = nullptr);
 
 	CPacket& GetCpacket() {
 		return CClientSocket::getInstance().GetCpacket();
@@ -81,13 +79,11 @@ protected:
 		m_watchDlg.DestroyWindow();
 	}
 
-	LRESULT OnSendPack(UINT Msg, WPARAM wParam, LPARAM lParam);
-	LRESULT OnSendData(UINT Msg, WPARAM wParam, LPARAM lParam);
 	LRESULT OnShowStatus(UINT Msg, WPARAM wParam, LPARAM lParam);
 	LRESULT OnShowWatch(UINT Msg, WPARAM wParam, LPARAM lParam);
 	// _beginthread为c风格函数，函数签名只能为(void*)参数，所以定义为static
 	// 文件下载的线程入口函数
-	static unsigned __stdcall threadEntryDownloadFile(void* arg); 
+	static unsigned __stdcall threadEntryDownloadFile(void* arg);
 	void threadDownloadFile();
 	// 监控数据传输
 	static unsigned __stdcall threadEntryWatchData(void* arg);

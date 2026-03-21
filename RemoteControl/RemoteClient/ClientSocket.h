@@ -3,13 +3,15 @@
 #include "framework.h"
 #include <string>
 #include <vector>
+#include<map>
+#include<list>
 
 #pragma pack(push)
 #pragma pack(1)
 class CPacket
 {
 public:
-	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0) {}
+	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0), hEvent(INVALID_HANDLE_VALUE) {}
 	// 拷贝构造
 	CPacket(const CPacket& pack) {
 		sHead = pack.sHead;
@@ -17,6 +19,7 @@ public:
 		sCmd = pack.sCmd;
 		strData = pack.strData;
 		sSum = pack.sSum;
+		hEvent = pack.hEvent;
 	}
 
 	// 赋值构造
@@ -26,11 +29,12 @@ public:
 		sCmd = pack.sCmd;
 		strData = pack.strData;
 		sSum = pack.sSum;
+		hEvent = pack.hEvent;
 		return *this;
 	}
 
 	// 数据解析构造
-	CPacket(const BYTE* pData, int& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0) {
+	CPacket(const BYTE* pData, int& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0), hEvent(INVALID_HANDLE_VALUE) {
 		int pos = 0;
 		// 包头获取
 		for (; pos < nSize - 1; ++pos) {
@@ -81,7 +85,7 @@ public:
 	}
 
 	// 封装命令
-	CPacket(WORD cmd, const BYTE* pData, size_t nSize) {
+	CPacket(WORD cmd, const BYTE* pData, size_t nSize, HANDLE hEvent) {
 		sHead = 0xFEFF;
 		nLength = (DWORD)(nSize + 4); // 加上命令、校验和
 		sCmd = cmd;
@@ -96,6 +100,7 @@ public:
 		for (size_t i = 0; i < nSize; ++i) {
 			sSum += (pData[i] & 0xFF);
 		}
+		this->hEvent = hEvent;
 	}
 
 	// 包总长度
@@ -103,7 +108,8 @@ public:
 		return nLength + 6;
 	}
 
-	const char* GetData() {
+	std::string GetData() {
+		std::string dataPack;
 		dataPack.resize(nLength + 6);
 		BYTE* pData = (BYTE*)dataPack.c_str(); // 转换为unsigned char填充数据
 		*(WORD*)pData = sHead; pData += 2;
@@ -111,12 +117,13 @@ public:
 		*(WORD*)pData = sCmd; pData += 2;
 		memcpy(pData, strData.c_str(), strData.length()); pData += strData.length();
 		*(WORD*)pData = sSum;
-		return dataPack.c_str();
+		return dataPack;
 	}
 
 	void dump() {
 		std::string strOut;
-		BYTE* pData = (BYTE*)GetData();
+		std::string temp = GetData(); // 延长生命周期
+		BYTE* pData = (BYTE*)temp.data();
 		for (int i = 0; i < size(); ++i) {
 			char buf[8]{};
 			if (i > 0 && (i % 15) == 0) strOut += "\n";
@@ -136,7 +143,8 @@ public:
 	WORD sCmd; // 命令
 	std::string strData; // 数据
 	WORD sSum; // 校验和
-	std::string dataPack; // 完整数据包 
+	//std::string dataPack; // 完整数据包 
+	HANDLE hEvent;
 };
 #pragma pack(pop)
 
@@ -181,6 +189,7 @@ public:
 	bool InitScoket() {
 		if (m_clnt != INVALID_SOCKET) CloseSock();
 		m_clnt = socket(PF_INET, SOCK_STREAM, 0);
+		TRACE("新sock=%d\r\n", m_clnt);
 		sockaddr_in serv_adr;
 		memset(&serv_adr, 0, sizeof(serv_adr));
 		serv_adr.sin_family = AF_INET;
@@ -245,15 +254,21 @@ public:
 		}
 	}
 
-	bool SendData(const char* pData, int nsize) {
-		if (m_clnt == -1) return false;
-		return send(m_clnt, pData, nsize, 0) > 0 ? true : false;
-	}
-
-	bool SendData(CPacket& pack) {
-		TRACE("clnt_sock:%d\r\n", m_clnt);
-		if (m_clnt == -1) return false;
-		return send(m_clnt, pack.GetData(), pack.nLength + 6, 0) > 0 ? true : false;
+	bool SendPack(CPacket& pack, std::list<CPacket>& lstPack) {
+		if (m_clnt == INVALID_SOCKET) {
+			_beginthread(threadEntry, 0, this);
+		}
+		m_lstSend.push_back(pack); // 将要发送的包填入发送队列
+		WaitForSingleObject(pack.hEvent, INFINITE);
+		auto it = m_mapAck.find(pack.hEvent);
+		if (it != m_mapAck.end()) {
+			for (auto i : it->second) {
+				lstPack.push_back(i);
+			}
+			m_mapAck.erase(pack.hEvent);// 删除应答队列里对应的
+			return true;
+		}
+		return false;
 	}
 
 	// 获取文件路径
@@ -277,6 +292,7 @@ public:
 		return m_pack;
 	}
 	void CloseSock() {
+		TRACE("关闭sock=%d\r\n", m_clnt);
 		closesocket(m_clnt);
 		m_clnt = INVALID_SOCKET;
 	}
@@ -287,6 +303,8 @@ public:
 	}
 
 private:
+	std::list<CPacket> m_lstSend; // 存放要发送的数据包
+	std::map<HANDLE, std::list<CPacket>> m_mapAck; // 存放已经解包成功的包，HANDLE用于去唤醒阻塞线程
 	int m_port, m_ip;
 	SOCKET m_clnt;
 	CPacket m_pack;
@@ -294,7 +312,7 @@ private:
 	CClientSocket& operator=(const CClientSocket& ss) = delete; // 赋值构造
 	CClientSocket(const CClientSocket& ss) = delete; // 拷贝构造
 
-	CClientSocket() :m_ip(INADDR_ANY), m_port(0) {
+	CClientSocket() :m_ip(INADDR_ANY), m_port(0),m_clnt(INVALID_SOCKET) {
 		if (!InitScokEnv()) {
 			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);
 			exit(0);
@@ -309,6 +327,19 @@ private:
 		m_buffer.shrink_to_fit();
 		WSACleanup(); // 关闭资源
 	}
+
+	bool SendData(const char* pData, int nsize) {
+		if (m_clnt == -1) return false;
+		return send(m_clnt, pData, nsize, 0) > 0 ? true : false;
+	}
+
+	bool SendData(CPacket& pack) {
+		if (m_clnt == -1) return false;
+		return send(m_clnt, pack.GetData().data(), pack.nLength + 6, 0) > 0 ? true : false;
+	}
+
+	static void threadEntry(void* arg);
+	void threadRecvData();
 
 	BOOL InitScokEnv() {
 		WSADATA data; // 准备存储信息的结构体

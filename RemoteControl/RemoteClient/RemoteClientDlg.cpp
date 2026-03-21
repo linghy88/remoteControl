@@ -116,8 +116,8 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	SetIcon(m_hIcon, TRUE);			// 设置大图标
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
-	m_serv_address = 0x7F000001; //127.0.0.1
-	//m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
+	//m_serv_address = 0x7F000001; //127.0.0.1
+	m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
 	m_port = "8889";
 	//UpdateData(); // 将控件数据流向绑定的变量，如下两个
 	CClientController& Controller = CClientController::getInstance();
@@ -181,7 +181,8 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 // 连接测试
 void CRemoteClientDlg::OnBnClickedBtntestconn()
 {
-	CClientController::getInstance().SendCommandPack(2001);
+	int ret = CClientController::getInstance().SendCommandPack(2001);
+	TRACE("ret = %d\r\n", ret);
 }
 
 // 获取磁盘分区信息
