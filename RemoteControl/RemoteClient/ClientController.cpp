@@ -12,8 +12,6 @@ CClientController& CClientController::getInstance()
 		UINT msg;
 		MSGFUNC msgfunc;
 	}msgTable[]{
-		{WM_SEND_PACK,&CClientController::OnSendPack},
-		{WM_SEND_DATA,&CClientController::OnSendData},
 		{WM_SHOW_STATUS,&CClientController::OnShowStatus},
 		{WM_SHOW_WATCH,&CClientController::OnShowWatch},
 		{ (UINT)-1,nullptr}
@@ -59,21 +57,21 @@ LRESULT CClientController::SendMessage(MSG msg)
 	return info.result;
 }
 
-int CClientController::SendCommandPack(int nCmd, bool isAutoClose, BYTE* pData, size_t nLength) {
+// plstPack用于
+int CClientController::SendCommandPack(int nCmd, bool isAutoClose, 
+	BYTE* pData, size_t nLength, std::list<CPacket>* plstPack) {
 	CClientSocket& pClient = CClientSocket::getInstance();
-	if (pClient.InitScoket() == false) {
-		return -1;
+	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+	std::list<CPacket> lstPack;
+	if (plstPack == nullptr) {
+		plstPack = &lstPack;
 	}
-	int ret = pClient.SendData(CPacket(nCmd, pData, nLength));
-	if (ret < 0) {
-		TRACE("发送失败%d\r\n", __LINE__);
-		return -2;
+	// 传入应答包
+	pClient.SendPack(CPacket(nCmd, pData, nLength, hEvent),lstPack);
+	if (lstPack.size() > 0) {
+		return plstPack->front().sCmd;
 	}
-	int cmd = DealCommand();
-	TRACE("ack:cmd = %d\r\n", ret);
-	if (isAutoClose)
-		CloseSock();
-	return cmd;
+	return -1;
 }
 
 int CClientController::DownloadFile(CString filePath) {
@@ -82,7 +80,7 @@ int CClientController::DownloadFile(CString filePath) {
 		OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, NULL, &m_remoteDlg);
 
 	if (dlg.DoModal() == IDOK) {
-		HANDLE hThreadDownload = (HANDLE)_beginthreadex(NULL, 0, 
+		HANDLE hThreadDownload = (HANDLE)_beginthreadex(NULL, 0,
 			&CClientController::threadEntryDownloadFile, this, 0, &m_threadIdDown);
 		// 不超时，即wait失败，错误的句柄
 		if (WaitForSingleObject(hThreadDownload, 0) != WAIT_TIMEOUT) {
@@ -107,7 +105,7 @@ void CClientController::WatchData() {
 	m_watchDlg.DoModal(); // 模态对话框,阻塞直到对话框关闭
 	m_isClosed = true; // 关闭监视线程
 	// 让主线程等 500ms，给线程足够的时间回收资源
-	if(hTread)
+	if (hTread)
 		WaitForSingleObject(hTread, 500);
 	//CloseHandle(hTread);	
 }
@@ -139,19 +137,6 @@ void CClientController::threadFunc()
 			}
 		}
 	}
-}
-
-LRESULT CClientController::OnSendPack(UINT Msg, WPARAM wParam, LPARAM lParam)
-{
-	CPacket* pack = (CPacket*)wParam;
-	return CClientSocket::getInstance().SendData(*pack);
-}
-
-LRESULT CClientController::OnSendData(UINT Msg, WPARAM wParam, LPARAM lParam)
-{
-	char* data = (char*)wParam;
-	int size = (int)lParam;
-	return CClientSocket::getInstance().SendData(data, size);
 }
 
 LRESULT CClientController::OnShowStatus(UINT Msg, WPARAM wParam, LPARAM lParam)
@@ -236,7 +221,8 @@ void CClientController::threadWatchData() {
 	while (m_isClosed == false) { // 对话框没有关闭
 		if (m_watchDlg.isHasData() == false) {
 			// 包含了初始化网络，1：自动关闭，表示只需要发送一个请求
-			int ret = SendCommandPack(6);
+			std::list<CPacket> lstPack;
+			int ret = SendCommandPack(6,true,NULL,0,&lstPack);
 			if (ret == 6) {
 				/*if (FlushImage(GetImage()) == 0) {
 					m_watchDlg.SetDataStatus(true);

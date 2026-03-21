@@ -26,6 +26,7 @@ void CClientSocket::threadEntry(void* arg) {
 void CClientSocket::threadRecvData()
 {
 	if (!InitScoket()) {
+		TRACE("初始化失败\r\n");
 		return;
 	}
 	std::string strBuffer;
@@ -50,13 +51,16 @@ void CClientSocket::threadRecvData()
 					pr.first->second.emplace_back(pack); // 将解析成功的包存入
 					SetEvent(head.hEvent); // 通知阻塞线程
 				}
-				continue;
 			}
 			else if (length < 0 && index < 0) { // 没有数据 && 数据处理完
 				CloseSock();
+				m_lstSend.pop_front();
+				return;
 			}
 			m_lstSend.pop_front();
 		}
-		
+		else {
+			CloseSock();
+		}
 	}
 }
