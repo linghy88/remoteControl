@@ -3,13 +3,15 @@
 #include "framework.h"
 #include <string>
 #include <vector>
+#include<map>
+#include<list>
 
 #pragma pack(push)
 #pragma pack(1)
 class CPacket
 {
 public:
-	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0) {}
+	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0), hEvent(INVALID_HANDLE_VALUE) {}
 	// 拷贝构造
 	CPacket(const CPacket& pack) {
 		sHead = pack.sHead;
@@ -17,6 +19,7 @@ public:
 		sCmd = pack.sCmd;
 		strData = pack.strData;
 		sSum = pack.sSum;
+		hEvent = pack.hEvent;
 	}
 
 	// 赋值构造
@@ -26,11 +29,12 @@ public:
 		sCmd = pack.sCmd;
 		strData = pack.strData;
 		sSum = pack.sSum;
+		hEvent = pack.hEvent;
 		return *this;
 	}
 
 	// 数据解析构造
-	CPacket(const BYTE* pData, int& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0) {
+	CPacket(const BYTE* pData, int& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0), hEvent(INVALID_HANDLE_VALUE) {
 		int pos = 0;
 		// 包头获取
 		for (; pos < nSize - 1; ++pos) {
@@ -81,7 +85,7 @@ public:
 	}
 
 	// 封装命令
-	CPacket(WORD cmd, const BYTE* pData, size_t nSize) {
+	CPacket(WORD cmd, const BYTE* pData, size_t nSize, HANDLE hEvent = INVALID_HANDLE_VALUE) {
 		sHead = 0xFEFF;
 		nLength = (DWORD)(nSize + 4); // 加上命令、校验和
 		sCmd = cmd;
@@ -96,6 +100,7 @@ public:
 		for (size_t i = 0; i < nSize; ++i) {
 			sSum += (pData[i] & 0xFF);
 		}
+		this->hEvent = hEvent;
 	}
 
 	// 包总长度
@@ -137,6 +142,7 @@ public:
 	std::string strData; // 数据
 	WORD sSum; // 校验和
 	std::string dataPack; // 完整数据包 
+	HANDLE hEvent;
 };
 #pragma pack(pop)
 
@@ -287,6 +293,8 @@ public:
 	}
 
 private:
+	std::list<CPacket> m_lstSend; // 存放要发送的数据包
+	std::map<HANDLE, std::list<CPacket>> m_mapAck; // 存放已经解包成功的包，HANDLE用于去唤醒阻塞线程
 	int m_port, m_ip;
 	SOCKET m_clnt;
 	CPacket m_pack;
@@ -309,6 +317,9 @@ private:
 		m_buffer.shrink_to_fit();
 		WSACleanup(); // 关闭资源
 	}
+
+	static void threadEntry(void* arg);
+	void threadRecvData();
 
 	BOOL InitScokEnv() {
 		WSADATA data; // 准备存储信息的结构体
