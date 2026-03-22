@@ -36,7 +36,7 @@ public:
 			if (ret > 0) {
 				m_callBack(arg, ret,lstPackets,m_pack);
 				while (lstPackets.size() > 0) {
-					/*TRACE("lstPackets.size():%d\r\n", lstPackets.size());*/
+					TRACE("lstPackets.size:%d\r\n", lstPackets.size());
 					SendData(lstPackets.front()); // ·¢ËÍ°ü
 					lstPackets.pop_front(); // É¾³ý°ü
 				}

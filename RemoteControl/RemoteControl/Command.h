@@ -26,6 +26,7 @@ public:
 		CCommand* thiz = (CCommand*)arg;
 		if (status > 0) {
 			int ret = thiz->ExcuteCmd(status, lstPackets, inPack);
+			
 			if (ret != 0)
 				TRACE("执行命令失败,cmd=%d errno=%d\r\n", status, ret);
 		}
@@ -248,7 +249,6 @@ protected:
 		lstPackets.emplace_back(pack); // 发送结束消息给客户端
 		return 0;
 	}
-
 
 	int SendScreen(std::list<CPacket>& lstPackets, CPacket& inPack) {
 		CImage screen; // 定义CImage对象,用于存储屏幕截图

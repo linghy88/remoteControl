@@ -26,7 +26,7 @@ public:
 			image.Load(pStream); // 加载到缓存(image变量)
 		}
 		else {
-			// [修复点] 创建流失败时，流并没有接管内存，需要手动释放 hMem
+			//创建流失败时，流并没有接管内存，需要手动释放 hMem
 			GlobalFree(hMem);
 			return -1;
 		}

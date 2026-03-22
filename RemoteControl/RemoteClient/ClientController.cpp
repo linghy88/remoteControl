@@ -57,8 +57,8 @@ LRESULT CClientController::SendMessage(MSG msg)
 	return info.result;
 }
 
-// plstPack用于
-int CClientController::SendCommandPack(int nCmd, bool isAutoClose, 
+// plstPack用于获取应答的Packet，比如获取文件就需要来自服务端的文件数据，而鼠标这些就不需要
+int CClientController::SendCommandPack(int nCmd, bool isAutoClose,
 	BYTE* pData, size_t nLength, std::list<CPacket>* plstPack) {
 	CClientSocket& pClient = CClientSocket::getInstance();
 	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
@@ -67,8 +67,12 @@ int CClientController::SendCommandPack(int nCmd, bool isAutoClose,
 		plstPack = &lstPack;
 	}
 	// 传入应答包
-	pClient.SendPack(CPacket(nCmd, pData, nLength, hEvent),lstPack);
-	if (lstPack.size() > 0) {
+	pClient.SendPack(CPacket(nCmd, pData, nLength, hEvent), *plstPack);
+	if (hEvent) {
+		CloseHandle(hEvent);
+	}
+	if (plstPack->size() > 0) {
+		TRACE("cmd=%d\r\n", plstPack->front().sCmd);
 		return plstPack->front().sCmd;
 	}
 	return -1;
@@ -222,15 +226,15 @@ void CClientController::threadWatchData() {
 		if (m_watchDlg.isHasData() == false) {
 			// 包含了初始化网络，1：自动关闭，表示只需要发送一个请求
 			std::list<CPacket> lstPack;
-			int ret = SendCommandPack(6,true,NULL,0,&lstPack);
+			int ret = SendCommandPack(6, true, NULL, 0, &lstPack);
 			if (ret == 6) {
-				/*if (FlushImage(GetImage()) == 0) {
+				if (CClientTool::Bytes2Image(m_watchDlg.m_image, lstPack.front().strData) != -1) {
 					m_watchDlg.SetDataStatus(true);
+					TRACE("刷新图片缓存完成\r\n");
 				}
 				else {
 					TRACE("获取图片失败!\r\n");
-				}*/
-				m_watchDlg.SetDataStatus(true);
+				}
 			}
 		}
 		// 避免SendData时，客户端连接异常断开，导致CPU无限循环发CPacket

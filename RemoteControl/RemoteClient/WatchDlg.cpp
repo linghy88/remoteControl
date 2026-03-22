@@ -54,9 +54,9 @@ CPoint CWatchDlg::UserPoint2ServerPoint(CPoint& point, bool isGlobalPoint)
 {
 	CRect rect;
 	if (isGlobalPoint) ScreenToClient(&point); // 全局坐标转换为控件
-	TRACE("x:%d y:%d\r\n", point.x, point.y);
+	//TRACE("x:%d y:%d\r\n", point.x, point.y);
 	m_picture.GetWindowRect(rect);  // 获取控件信息
-	TRACE("x:%d y:%d\r\n", rect.Width(), rect.Height());
+	//TRACE("x:%d y:%d\r\n", rect.Width(), rect.Height());
 	// 将控件坐标转换为服务端为图像分辨率下的全局坐标；
 	// 先乘可以避免更大的精度丢失
 	return CPoint(point.x * m_ObjWidth / rect.Width(),
@@ -89,19 +89,17 @@ void CWatchDlg::OnTimer(UINT_PTR nIDEvent)
 			// 【关键修复 2】：配合 HALFTONE 使用，防止画刷起点错位导致的花屏
 			SetBrushOrgEx(hdc, 0, 0, NULL);
 			// 将数据拷贝到image
-			CImage image;
-			CClientTool::Bytes2Image(image,pParent->GetCpacket().strData);
 			/*pParent->FlushImage(image);*/
-			image.StretchBlt(hdc, 0, 0, rect.Width(), rect.Height(), SRCCOPY);
+			m_image.StretchBlt(hdc, 0, 0, rect.Width(), rect.Height(), SRCCOPY);
 			// 获取图像长宽
-			if ((m_ObjWidth == -1) || (m_ObjHeight == -1)) {
-				m_ObjWidth = image.GetWidth();
-				m_ObjHeight = image.GetHeight();
-			}
-			image.GetWidth();
+			m_ObjWidth = m_image.GetWidth();
+			m_ObjHeight = m_image.GetHeight();
+			
+			m_image.GetWidth();
 			m_picture.InvalidateRect(NULL);
-			image.Destroy();
+			m_image.Destroy();
 			SetDataStatus(); // 设为false，即没有数据，被取走了
+			TRACE("更新图片完成\r\n");
 		}
 	}
 	CDialog::OnTimer(nIDEvent);

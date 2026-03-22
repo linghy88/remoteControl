@@ -254,22 +254,7 @@ public:
 		}
 	}
 
-	bool SendPack(CPacket& pack, std::list<CPacket>& lstPack) {
-		if (m_clnt == INVALID_SOCKET) {
-			_beginthread(threadEntry, 0, this);
-		}
-		m_lstSend.push_back(pack); // 将要发送的包填入发送队列
-		WaitForSingleObject(pack.hEvent, INFINITE);
-		auto it = m_mapAck.find(pack.hEvent);
-		if (it != m_mapAck.end()) {
-			for (auto i : it->second) {
-				lstPack.push_back(i);
-			}
-			m_mapAck.erase(pack.hEvent);// 删除应答队列里对应的
-			return true;
-		}
-		return false;
-	}
+	bool SendPack(CPacket& pack, std::list<CPacket>& lstPack, bool AutoClose = true);
 
 	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
@@ -303,6 +288,8 @@ public:
 	}
 
 private:
+	bool is_bAutoClose;
+	std::map<HANDLE, bool> m_mapAutoClose;
 	std::list<CPacket> m_lstSend; // 存放要发送的数据包
 	std::map<HANDLE, std::list<CPacket>> m_mapAck; // 存放已经解包成功的包，HANDLE用于去唤醒阻塞线程
 	int m_port, m_ip;
@@ -312,7 +299,7 @@ private:
 	CClientSocket& operator=(const CClientSocket& ss) = delete; // 赋值构造
 	CClientSocket(const CClientSocket& ss) = delete; // 拷贝构造
 
-	CClientSocket() :m_ip(INADDR_ANY), m_port(0),m_clnt(INVALID_SOCKET) {
+	CClientSocket() :m_ip(INADDR_ANY), m_port(0), m_clnt(INVALID_SOCKET), is_bAutoClose(true) {
 		if (!InitScokEnv()) {
 			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);
 			exit(0);

@@ -15,6 +15,7 @@ public:
 	virtual ~CWatchDlg();
 	int m_ObjWidth;
 	int m_ObjHeight;
+	CImage m_image;
 	bool isHasData() const {
 		return m_hasData;
 	}
