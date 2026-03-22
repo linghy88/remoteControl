@@ -8,6 +8,7 @@
 #include "Packet.h"
 #include "LockInfoDialog.h"
 #include "Resource.h" // IDD_DIALOG_INFO
+#include "ServerSocket.h"
 
 
 class CCommand
@@ -26,7 +27,7 @@ public:
 		CCommand* thiz = (CCommand*)arg;
 		if (status > 0) {
 			int ret = thiz->ExcuteCmd(status, lstPackets, inPack);
-			
+
 			if (ret != 0)
 				TRACE("Ö´ĞĞÃüÁîÊ§°Ü,cmd=%d errno=%d\r\n", status, ret);
 		}

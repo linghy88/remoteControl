@@ -291,7 +291,7 @@ private:
 	bool is_bAutoClose;
 	std::map<HANDLE, bool> m_mapAutoClose;
 	std::list<CPacket> m_lstSend; // 存放要发送的数据包
-	std::map<HANDLE, std::list<CPacket>> m_mapAck; // 存放已经解包成功的包，HANDLE用于去唤醒阻塞线程
+	std::map<HANDLE, std::list<CPacket>&> m_mapAck; // 存放已经解包成功的包，HANDLE用于去唤醒阻塞线程
 	int m_port, m_ip;
 	SOCKET m_clnt;
 	CPacket m_pack;

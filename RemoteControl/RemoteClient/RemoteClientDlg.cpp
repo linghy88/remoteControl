@@ -116,8 +116,8 @@ BOOL CRemoteClientDlg::OnInitDialog()
 	SetIcon(m_hIcon, TRUE);			// 设置大图标
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
-	//m_serv_address = 0x7F000001; //127.0.0.1
-	m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
+	m_serv_address = 0x7F000001; //127.0.0.1
+	//m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
 	m_port = "8889";
 	//UpdateData(); // 将控件数据流向绑定的变量，如下两个
 	CClientController& Controller = CClientController::getInstance();
@@ -188,12 +188,14 @@ void CRemoteClientDlg::OnBnClickedBtntestconn()
 // 获取磁盘分区信息
 void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 {
-	int ret = CClientController::getInstance().SendCommandPack(1);
-	if (ret < 0) {
+	std::list<CPacket> lstPack;
+	int ret = CClientController::getInstance().SendCommandPack(1, true, NULL, 0, &lstPack);
+	TRACE("ret = %d\r\n", ret);
+	if (ret < 0 || lstPack.size() <= 0) {
 		AfxMessageBox("发送命令包失败");
 	}
-	CClientController& pCtrl = CClientController::getInstance();
-	std::string drivers = pCtrl.GetCpacket().strData;
+	CPacket head = lstPack.front();
+	std::string drivers = head.strData;
 	std::string dr;
 	m_tree.DeleteAllItems(); // 先清空
 	for (auto c : drivers) {
@@ -246,36 +248,32 @@ void CRemoteClientDlg::LoadFileInfo()
 	DeleteAllChildren(hTreeSelect); // 在每次双击之前，先清空当前子文件，避免无限添加文件
 	m_list.DeleteAllItems();
 	// 需要不断接收服务端发过来的文件信息，要长连接
-	int ret = controller.SendCommandPack(2, false, (BYTE*)(LPCTSTR)strPath, strPath.GetLength());
-	if (ret < 0) return;
-	int count = 0;
-	pFileInfo pInfo = (pFileInfo)controller.GetCpacket().strData.data(); // 拿到服务端返回的数据
-	while (pInfo->IsValid) { // 是否为有效文件
-		TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
-		if (pInfo->IsDirectory) {
-			if (!strcmp(pInfo->fileName, ".") || !strcmp(pInfo->fileName, "..")) {
-				int cmd = controller.DealCommand(); // 再次接收下一个数据
-				TRACE("ack:%d\r\n,", cmd);
-				if (cmd < 0) return;
-				pInfo = (pFileInfo)controller.GetCpacket().strData.data(); // 更新pInfo
-
-				continue;
-			}
-			HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, hTreeSelect, TVI_LAST);
-			m_tree.InsertItem(_T(""), hTemp, TVI_LAST);
-			count++;
-		}
-		else { // 文件
-			m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
-			count++;
-		}
-		int cmd = controller.DealCommand(); // 再次接收下一个数据
-		TRACE("ack:%d\r\n,", cmd);
-		if (cmd < 0) return;
-		pInfo = (pFileInfo)controller.GetCpacket().strData.c_str(); // 更新pInfo
-
+	std::list<CPacket> lstPack;
+	int ret = controller.SendCommandPack(2, false, (BYTE*)(LPCTSTR)strPath,
+		strPath.GetLength(), &lstPack);
+	if (ret < 0) {
+		TRACE("ret = %d\r\b", ret);
+		return;
 	}
-	TRACE("client count = %d\r\n", count);
+	if (lstPack.size() > 0) {
+		TRACE("lstPack.size:%d\r\n", lstPack.size());
+		for (auto it : lstPack) {
+			pFileInfo pInfo = (pFileInfo)it.strData.data(); // 拿到服务端返回的数据
+			if (pInfo->IsValid) { // 是否为有效文件
+				TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
+				if (pInfo->IsDirectory) {
+					if (!strcmp(pInfo->fileName, ".") || !strcmp(pInfo->fileName, "..")) {
+						continue;
+					}
+					HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, hTreeSelect, TVI_LAST);
+					m_tree.InsertItem(_T(""), hTemp, TVI_LAST);
+				}
+				else { // 文件
+					m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
+				}
+			}
+		}
+	}
 	controller.CloseSock();
 }
 
@@ -287,9 +285,14 @@ void CRemoteClientDlg::LoadCurrentFileInfo()
 	m_list.DeleteAllItems();
 
 	// 获取文件信息
-	int ret = controller.SendCommandPack(2, false, (BYTE*)(LPCTSTR)strPath, strPath.GetLength());
-	if (ret < 0) return;
-	pFileInfo pInfo = (pFileInfo)controller.GetCpacket().strData.data(); // 拿到服务端返回的数据
+	std::list<CPacket> lstPack;
+	int ret = controller.SendCommandPack(2, false, (BYTE*)(LPCTSTR)strPath,
+		strPath.GetLength(), &lstPack);
+	if (ret < 0) {
+		TRACE("ret = %d\r\b", ret);
+		return;
+	}
+	pFileInfo pInfo = (pFileInfo)lstPack.front().strData.data(); // 拿到服务端返回的数据
 	while (pInfo->IsValid) { // 是否为有效文件
 		TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
 		if (!pInfo->IsDirectory) {
@@ -298,9 +301,8 @@ void CRemoteClientDlg::LoadCurrentFileInfo()
 		int cmd = controller.DealCommand(); // 再次接收下一个数据
 		TRACE("ack:%d\r\n,", cmd);
 		if (cmd < 0) return;
-		pInfo = (pFileInfo)controller.GetCpacket().strData.c_str(); // 更新pInfo
+		pInfo = (pFileInfo)lstPack.front().strData.data(); // 更新pInfo
 	}
-
 	controller.CloseSock();
 }
 
@@ -344,7 +346,7 @@ void CRemoteClientDlg::OnDownloadFile()
 	CString strPath = GetPath(hTree); // 文件夹绝对路径
 	int mark = m_list.GetSelectionMark();
 	CString strFile = m_list.GetItemText(mark, 0); // 获取文件名
-	CClientController::getInstance().DownloadFile(strPath+strFile);
+	CClientController::getInstance().DownloadFile(strPath + strFile);
 }
 
 // 删除文件

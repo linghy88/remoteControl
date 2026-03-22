@@ -118,7 +118,7 @@ void CWatchDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
 		mouse.nButton = 1; // 左键
 		mouse.nAction = 2; // 双击
 		// 包
-		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(MouseEvent));
 	}
 	CDialog::OnLButtonDblClk(nFlags, point);
 }
@@ -136,7 +136,7 @@ void CWatchDlg::OnStnClickedWatch()
 		mouse.nButton = 1; // 左键
 		mouse.nAction = 1; // 单击
 		// 包
-		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(MouseEv));
 	}
 }
 
@@ -150,7 +150,7 @@ void CWatchDlg::OnLButtonDown(UINT nFlags, CPoint point)
 		mouse.nButton = 1; // 左键
 		mouse.nAction = 4; // 按下
 		// 包
-		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(MouseEvent));
 	}
 	CDialog::OnLButtonDown(nFlags, point);
 }
@@ -165,7 +165,7 @@ void CWatchDlg::OnLButtonUp(UINT nFlags, CPoint point)
 		mouse.nButton = 1; // 左键
 		mouse.nAction = 8; // 松开
 		// 包
-		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(MouseEvent));
 	}
 	CDialog::OnLButtonUp(nFlags, point);
 }
@@ -180,7 +180,7 @@ void CWatchDlg::OnRButtonDblClk(UINT nFlags, CPoint point)
 		mouse.nButton = 2; // 右键
 		mouse.nAction = 2; // 双击
 		// 包
-		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(MouseEvent));
 	}
 	CDialog::OnRButtonDblClk(nFlags, point);
 }
@@ -195,7 +195,7 @@ void CWatchDlg::OnRButtonDown(UINT nFlags, CPoint point)
 		mouse.nButton = 2; // 右键
 		mouse.nAction = 4; // 按下
 		// 包
-		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(MouseEvent));
 	}
 	CDialog::OnRButtonDown(nFlags, point);
 }
@@ -210,7 +210,7 @@ void CWatchDlg::OnRButtonUp(UINT nFlags, CPoint point)
 		mouse.nButton = 2; // 右键
 		mouse.nAction = 8; // 松开
 		// 包
-		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(MouseEvent));
 	}
 	CDialog::OnRButtonUp(nFlags, point);
 }
@@ -225,7 +225,8 @@ void CWatchDlg::OnMouseMove(UINT nFlags, CPoint point)
 		mouse.nAction = 0; // 无按键
 		mouse.nButton = 8; // 移动
 		// 包
-		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(mouse));
+		CClientController::getInstance().SendCommandPack(5, true, (BYTE*)&mouse, sizeof(MouseEvent));
+		TRACE("发送鼠标移动消息\r\n");
 	}
 	CDialog::OnMouseMove(nFlags, point);
 }

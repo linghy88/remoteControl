@@ -40,9 +40,10 @@ public:
 					SendData(lstPackets.front()); // ·¢ËÍ°ü
 					lstPackets.pop_front(); // É¾³ý°ü
 				}
+				CloseClient();
 			}
 		}
-		CloseClient();
+		//CloseClient();
 		return 0;
 	}
 
