@@ -3,8 +3,9 @@
 #include "framework.h"
 #include <string>
 #include <vector>
-#include<map>
-#include<list>
+#include <map>
+#include <list>
+#include <mutex>
 
 #pragma pack(push)
 #pragma pack(1)
@@ -202,13 +203,13 @@ public:
 		}
 		if (connect(m_clnt, (sockaddr*)&serv_adr, sizeof(serv_adr)) != 0) {
 			TRACE("连接失败，%d %s\r\n", WSAGetLastError(), GetErrorInfo(WSAGetLastError()).c_str());
-			AfxMessageBox("连接失败");
+			//AfxMessageBox("连接失败");
 			return false;
 		}
 		return true;
 	}
 
-#define BUF_SIZE (1024*1024*5)
+#define BUF_SIZE (1024*1024*10)
 	int DealCommand() {
 		if (m_clnt == -1) return -1;
 		char* buf = m_buffer.data();
@@ -288,6 +289,8 @@ public:
 	}
 
 private:
+	HANDLE m_threadDealInfo;
+	std::mutex m_mtx;
 	bool is_bAutoClose;
 	std::map<HANDLE, bool> m_mapAutoClose;
 	std::list<CPacket> m_lstSend; // 存放要发送的数据包
@@ -299,13 +302,14 @@ private:
 	CClientSocket& operator=(const CClientSocket& ss) = delete; // 赋值构造
 	CClientSocket(const CClientSocket& ss) = delete; // 拷贝构造
 
-	CClientSocket() :m_ip(INADDR_ANY), m_port(0), m_clnt(INVALID_SOCKET), is_bAutoClose(true) {
+	CClientSocket() :m_ip(INADDR_ANY), m_port(0), m_clnt(INVALID_SOCKET),
+		is_bAutoClose(true), m_threadDealInfo(INVALID_HANDLE_VALUE) {
 		if (!InitScokEnv()) {
 			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);
 			exit(0);
 		}
-		m_buffer.resize(BUF_SIZE);
-		memset((void*)m_buffer.data(), 0, m_buffer.size());
+		/*m_buffer.resize(BUF_SIZE);
+		memset((void*)m_buffer.data(), 0, BUF_SIZE);*/
 	}
 
 	~CClientSocket() {
@@ -325,7 +329,7 @@ private:
 		return send(m_clnt, pack.GetData().data(), pack.nLength + 6, 0) > 0 ? true : false;
 	}
 
-	static void threadEntry(void* arg);
+	static unsigned __stdcall threadEntry(void* arg);
 	void threadRecvData();
 
 	BOOL InitScokEnv() {
