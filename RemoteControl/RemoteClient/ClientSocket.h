@@ -7,6 +7,8 @@
 #include <list>
 #include <mutex>
 
+#define WM_SEND_PACK (WM_USER+1)
+
 #pragma pack(push)
 #pragma pack(1)
 class CPacket
@@ -289,6 +291,10 @@ public:
 	}
 
 private:
+	// 函数指针
+	using MSGFUNC = void(CClientSocket::*)(UINT Msg, WPARAM wParam, LPARAM lParam);
+	std::map<UINT, MSGFUNC> m_mapFunc; // 消息映射函数
+	HANDLE m_hThread; // 
 	HANDLE m_threadDealInfo;
 	std::mutex m_mtx;
 	bool is_bAutoClose;
@@ -303,13 +309,24 @@ private:
 	CClientSocket(const CClientSocket& ss) = delete; // 拷贝构造
 
 	CClientSocket() :m_ip(INADDR_ANY), m_port(0), m_clnt(INVALID_SOCKET),
-		is_bAutoClose(true), m_threadDealInfo(INVALID_HANDLE_VALUE) {
+		is_bAutoClose(true), m_threadDealInfo(INVALID_HANDLE_VALUE),
+		m_hThread(INVALID_HANDLE_VALUE) {
 		if (!InitScokEnv()) {
 			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);
 			exit(0);
 		}
-		/*m_buffer.resize(BUF_SIZE);
-		memset((void*)m_buffer.data(), 0, BUF_SIZE);*/
+		struct
+		{
+			UINT msg;
+			MSGFUNC func;
+		}Funcs[] = {
+			{WM_SEND_PACK,&CClientSocket::SendPack},
+
+			{(UINT) - 1,nullptr}
+		};
+		for(int i = 0; Funcs[i].msg != -1; i++) {
+			m_mapFunc[Funcs[i].msg] = Funcs[i].func;
+		}
 	}
 
 	~CClientSocket() {
@@ -329,8 +346,11 @@ private:
 		return send(m_clnt, pack.GetData().data(), pack.nLength + 6, 0) > 0 ? true : false;
 	}
 
+	void SendPack(UINT Msg, WPARAM wParam, LPARAM lParam);
+
 	static unsigned __stdcall threadEntry(void* arg);
 	void threadRecvData();
+	void threadRecvData2();
 
 	BOOL InitScokEnv() {
 		WSADATA data; // 准备存储信息的结构体

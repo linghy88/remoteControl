@@ -8,6 +8,8 @@
 #include"pch.h"
 #include<map>
 
+
+
 #define WM_SHOW_STATUS (WM_USER+3) // 展示文件下载状态对话框
 #define WM_SHOW_WATCH (WM_USER+4) // 展示监视对话框
 #define WM_SEND_MESSAGE (WM_USER+0x1000) // 自定义消息

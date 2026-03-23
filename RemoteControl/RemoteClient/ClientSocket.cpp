@@ -21,6 +21,7 @@ bool CClientSocket::SendPack(CPacket& pack, std::list<CPacket>& lstPack, bool Au
 {
 	if (m_clnt == INVALID_SOCKET && m_threadDealInfo == INVALID_HANDLE_VALUE) {
 		m_threadDealInfo = (HANDLE)_beginthreadex(NULL, 0, threadEntry, this, 0, 0);
+		TRACE("thread start\r\n");
 	}
 
 	m_mtx.lock();
@@ -33,11 +34,28 @@ bool CClientSocket::SendPack(CPacket& pack, std::list<CPacket>& lstPack, bool Au
 	WaitForSingleObject(pack.hEvent, INFINITE);
 	TRACE("threadId=%d\r\n", GetCurrentThreadId());
 	if (it.first != m_mapAck.end()) {
+		m_mtx.lock();
 		m_mapAck.erase(pack.hEvent);// 删除应答队列里对应的
+		m_mtx.unlock();
 		return true;
 	}
 	return false;
 }
+void CClientSocket::SendPack(UINT Msg, WPARAM wParam, LPARAM lParam)
+{
+	// TODO:定义消息结构、回调消息结构
+	TRACE("sock=%d\r\n", m_clnt);
+	if (InitScoket() == true) {
+		int ret = send(m_clnt, (char*)wParam, (int)lParam, 0); // 发送消息
+		if (ret < 0) {
+			TRACE("发送消息失败\r\n");
+		}
+	}
+	else {
+		// TODO:错误处理
+	}
+}
+
 unsigned __stdcall CClientSocket::threadEntry(void* arg) {
 	CClientSocket* thiz = (CClientSocket*)arg;
 	thiz->threadRecvData();
@@ -87,7 +105,6 @@ void CClientSocket::threadRecvData()
 							pr->second.push_back(pack);
 						if (isClose->second) {
 							SetEvent(head.hEvent); // 通知阻塞线程
-
 							break;
 						}
 					}
@@ -109,5 +126,17 @@ void CClientSocket::threadRecvData()
 			count = 0;
 		}
 		Sleep(10);
+	}
+}
+
+void CClientSocket::threadRecvData2()
+{
+	MSG msg;
+	while (::GetMessage(&msg, NULL, 0, 0)) {
+		TranslateMessage(&msg);
+		DispatchMessage(&msg);
+		if (m_mapFunc.find(msg.message) != m_mapFunc.end()) {
+			(this->*m_mapFunc[msg.message])(msg.message, msg.wParam, msg.lParam);
+		}
 	}
 }

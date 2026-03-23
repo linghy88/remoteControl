@@ -53,7 +53,10 @@ END_MESSAGE_MAP()
 CPoint CWatchDlg::UserPoint2ServerPoint(CPoint& point, bool isGlobalPoint)
 {
 	CRect rect;
-	if (isGlobalPoint) ScreenToClient(&point); // 全局坐标转换为控件
+	if (!isGlobalPoint) {
+		ClientToScreen(&point); // 先转换为全局坐标
+	}
+	m_picture.ScreenToClient(&point); // 全局坐标转换为控件
 	//TRACE("x:%d y:%d\r\n", point.x, point.y);
 	m_picture.GetWindowRect(rect);  // 获取控件信息
 	//TRACE("x:%d y:%d\r\n", rect.Width(), rect.Height());

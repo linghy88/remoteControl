@@ -71,7 +71,6 @@ int CClientController::SendCommandPack(int nCmd, bool isAutoClose,
 	if (hEvent) {
 		CloseHandle(hEvent);
 	}
-
 	if (plstPack->size() > 0) {
 		TRACE("cmd=%d\r\n", plstPack->front().sCmd);
 		return plstPack->front().sCmd;
