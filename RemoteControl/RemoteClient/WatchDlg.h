@@ -3,6 +3,9 @@
 #include "ClientSocket.h"
 #include "RemoteClient.h"
 
+#ifndef WM_SEND_PACK_ACK
+#define WM_SEND_PACK_ACK (WM_USER+2)
+#endif // !WM_SEND_PACK_ACK
 
 // CWatchDlg 对话框
 
@@ -47,6 +50,7 @@ public:
 	virtual void OnOK();
 	afx_msg void OnBnClickedBtnLock();
 	afx_msg void OnBnClickedBtnUnlock();
+	afx_msg LRESULT OnSendPackAck(WPARAM wParam, LPARAM lParam);
 private:
 	bool m_hasData; // 缓冲区是否有数据
 };

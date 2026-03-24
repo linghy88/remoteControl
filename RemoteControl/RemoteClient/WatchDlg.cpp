@@ -1,5 +1,5 @@
 ﻿// WatchDlg.cpp: 实现文件
-//
+
 
 #include "pch.h"
 
@@ -16,7 +16,8 @@ IMPLEMENT_DYNAMIC(CWatchDlg, CDialog)
 CWatchDlg::CWatchDlg(CWnd* pParent /*=nullptr*/)
 	: CDialog(IDD_DLG_WATCH, pParent),
 	m_ObjHeight(-1),
-	m_ObjWidth(-1)
+	m_ObjWidth(-1),
+	m_hasData(false)
 {
 
 }
@@ -44,6 +45,7 @@ BEGIN_MESSAGE_MAP(CWatchDlg, CDialog)
 	ON_STN_CLICKED(IDC_WATCH, &CWatchDlg::OnStnClickedWatch)
 	ON_BN_CLICKED(IDC_BTN_LOCK, &CWatchDlg::OnBnClickedBtnLock)
 	ON_BN_CLICKED(IDC_BTN_UNLOCK, &CWatchDlg::OnBnClickedBtnUnlock)
+	ON_MESSAGE(WM_SEND_PACK_ACK, &CWatchDlg::OnSendPackAck)
 END_MESSAGE_MAP()
 
 
@@ -251,4 +253,51 @@ void CWatchDlg::OnBnClickedBtnLock()
 void CWatchDlg::OnBnClickedBtnUnlock()
 {
 	CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 8);
+}
+
+// 响应
+LRESULT CWatchDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam)
+{
+	CPacket* pack = (CPacket*)wParam;
+	if (lParam == -1 || lParam == -2) {
+		TRACE("失败：%d\r\n", (int)lParam);
+	}
+	else{
+		if (pack != nullptr) {
+			switch (pack->sCmd) {
+			case 6:
+				if (isHasData()) {
+					CClientTool::Bytes2Image(m_image, pack->strData);
+					// 获取启动该对话框的主窗口（CRemoteClientDlg）的指针
+					CRect rect;
+					m_picture.GetWindowRect(rect);
+					HDC hdc = m_picture.GetDC()->GetSafeHdc();
+					// 【关键修复 1】：设置高质量的平滑缩放模式
+					SetStretchBltMode(hdc, HALFTONE);
+					// 【关键修复 2】：配合 HALFTONE 使用，防止画刷起点错位导致的花屏
+					SetBrushOrgEx(hdc, 0, 0, NULL);
+					// 将数据拷贝到image
+					/*pParent->FlushImage(image);*/
+					m_image.StretchBlt(hdc, 0, 0, rect.Width(), rect.Height(), SRCCOPY);
+					// 获取图像长宽
+					m_ObjWidth = m_image.GetWidth();
+					m_ObjHeight = m_image.GetHeight();
+
+					m_image.GetWidth();
+					m_picture.InvalidateRect(NULL);
+					m_image.Destroy();
+					SetDataStatus(); // 设为false，即没有数据，被取走了
+					TRACE("更新图片完成\r\n");
+				}
+				break;
+			case 5:
+			case 7:
+			case 8:
+			default:
+				break;
+			}
+		}
+	}
+	delete pack;
+	return 0;
 }

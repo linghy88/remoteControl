@@ -43,7 +43,7 @@ std::string GetErrorInfo(int wsaErrorCode)
 //}
 
 // 发送消息和数据到消息调用线程
-bool CClientSocket::SendPack(HWND hWnd, CPacket& pack, bool AutoClose)
+bool CClientSocket::SendPack(HWND hWnd, CPacket& pack, bool AutoClose, LPARAM lParam)
 {
 	if (m_hThread == INVALID_HANDLE_VALUE) {
 		m_hThread = (HANDLE)_beginthreadex(NULL, 0, threadEntry, this, 0, &m_threadId);
@@ -51,7 +51,7 @@ bool CClientSocket::SendPack(HWND hWnd, CPacket& pack, bool AutoClose)
 	std::string strdata = pack.GetData();
 	UINT nMode = AutoClose ? CSM_AUTOCLOSE : 0;
 	return PostThreadMessage(m_threadId, WM_SEND_PACK,
-		(WPARAM)new PacketData(strdata.data(), strdata.size(), nMode), (LPARAM)hWnd);
+		(WPARAM)new PacketData(strdata.data(), strdata.size(), nMode, lParam), (LPARAM)hWnd);
 }
 
 // 解包发送ACK包数据
@@ -78,7 +78,7 @@ void CClientSocket::SendPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
 					CPacket pack((BYTE*)pBuffer, dealLen);
 					if (dealLen > 0) {
 						// 使用new来传递，接收方使用局部变量接收后，delete
-						::SendMessage(hWnd, WM_SEND_PACK_ACK, (WPARAM)new CPacket(pack), 0);
+						::SendMessage(hWnd, WM_SEND_PACK_ACK, (WPARAM)new CPacket(pack), data.lParam);
 						if (data.nMode & CSM_AUTOCLOSE) {
 							CloseSock();
 							return;

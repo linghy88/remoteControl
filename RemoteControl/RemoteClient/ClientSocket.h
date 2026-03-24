@@ -177,13 +177,16 @@ enum {
 	CSM_AUTOCLOSE = 1, // Client Socket Mode
 };
 
+// ACK包结构
 struct PacketData {
-	std::string strData;
-	UINT nMode;
-	PacketData(const char* pData, size_t nLen, UINT mode) {
+	std::string strData; // 数据
+	UINT nMode; // 关闭模式
+	LPARAM lParam; // 传递额外参数
+	PacketData(const char* pData, size_t nLen, UINT mode, LPARAM param) {
 		strData.resize(nLen);
 		memcpy((char*)strData.data(), pData, nLen);
 		nMode = mode;
+		lParam = param;
 	}
 	PacketData(const PacketData& data) {
 		strData = data.strData;
@@ -279,7 +282,7 @@ public:
 	}
 
 	//bool SendPack(CPacket& pack, std::list<CPacket>& lstPack, bool AutoClose = true);
-	bool SendPack(HWND hWnd, CPacket& pack, bool AutoClose = true);
+	bool SendPack(HWND hWnd, CPacket& pack, bool AutoClose = true, LPARAM lParam = NULL);
 
 	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
@@ -320,10 +323,7 @@ private:
 	HANDLE m_hThread; // 
 	HANDLE m_threadDealInfo;
 	std::mutex m_mtx;
-	bool is_bAutoClose;
-	std::map<HANDLE, bool> m_mapAutoClose;
-	std::list<CPacket> m_lstSend; // 存放要发送的数据包
-	std::map<HANDLE, std::list<CPacket>&> m_mapAck; // 存放已经解包成功的包，HANDLE用于去唤醒阻塞线程
+
 	int m_port, m_ip;
 	SOCKET m_clnt;
 	CPacket m_pack;
@@ -332,7 +332,7 @@ private:
 	CClientSocket(const CClientSocket& ss) = delete; // 拷贝构造
 
 	CClientSocket() :m_ip(INADDR_ANY), m_port(0), m_clnt(INVALID_SOCKET),
-		is_bAutoClose(true), m_threadDealInfo(INVALID_HANDLE_VALUE),
+		m_threadDealInfo(INVALID_HANDLE_VALUE),
 		m_hThread(INVALID_HANDLE_VALUE) {
 		if (!InitScokEnv()) {
 			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);

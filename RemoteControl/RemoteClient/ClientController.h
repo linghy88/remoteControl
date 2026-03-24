@@ -8,8 +8,6 @@
 #include"pch.h"
 #include<map>
 
-
-
 #define WM_SHOW_STATUS (WM_USER+3) // 展示文件下载状态对话框
 #define WM_SHOW_WATCH (WM_USER+4) // 展示监视对话框
 #define WM_SEND_MESSAGE (WM_USER+0x1000) // 自定义消息
@@ -42,7 +40,7 @@ public:
 	// 7:锁机 8:解锁 9:删除文件
 	// 返回值是cmd，-1:错误
 	bool SendCommandPack(HWND hWnd, int nCmd, bool isAutoClose = true,
-		BYTE* pData = nullptr, size_t nLength = 0);
+		BYTE* pData = nullptr, size_t nLength = 0, LPARAM lParam = NULL);
 
 	CPacket& GetCpacket() {
 		return CClientSocket::getInstance().GetCpacket();
@@ -53,6 +51,7 @@ public:
 	}*/
 	// 下载文件
 	int DownloadFile(CString filePath);
+	void DownLoadEnd();
 	// 开启监视
 	void WatchData();
 

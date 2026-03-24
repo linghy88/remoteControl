@@ -59,10 +59,10 @@ LRESULT CClientController::SendMessage(MSG msg)
 
 // plstPack用于获取应答的Packet，比如获取文件就需要来自服务端的文件数据，而鼠标这些就不需要
 bool CClientController::SendCommandPack(HWND hWnd, int nCmd, bool isAutoClose,
-	BYTE* pData, size_t nLength) {
+	BYTE* pData, size_t nLength, LPARAM lParam) {
 	CClientSocket& pClient = CClientSocket::getInstance();
 	// 传入应答包
-	return pClient.SendPack(hWnd, CPacket(nCmd, pData, nLength), isAutoClose);
+	return pClient.SendPack(hWnd, CPacket(nCmd, pData, nLength), isAutoClose, lParam);
 }
 
 int CClientController::DownloadFile(CString filePath) {
@@ -71,13 +71,18 @@ int CClientController::DownloadFile(CString filePath) {
 		OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, NULL, &m_remoteDlg);
 
 	if (dlg.DoModal() == IDOK) {
-		HANDLE hThreadDownload = (HANDLE)_beginthreadex(NULL, 0,
-			&CClientController::threadEntryDownloadFile, this, 0, &m_threadIdDown);
-		// 不超时，即wait失败，错误的句柄
-		if (hThreadDownload && WaitForSingleObject(hThreadDownload, 0) != WAIT_TIMEOUT) {
-			CloseHandle(hThreadDownload);
+		FILE* pFile = NULL;
+		errno_t err = fopen_s(&pFile, m_localFile, "wb+");
+		if (err != 0) {
+			m_remoteDlg.EndWaitCursor();
+			AfxMessageBox("打开文件失败");
+			m_statusDlg.ShowWindow(SW_HIDE); // 下载完成/失败，就隐藏窗口
+			CloseSock();
 			return -1;
 		}
+		bool ret = SendCommandPack(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_remoteFile,
+			m_localFile.GetLength(), (LPARAM)pFile);
+
 		m_remoteFile = filePath;
 		m_localFile = dlg.GetPathName();
 		m_statusDlg.ShowWindow(SW_SHOW); // 先展示主窗口
@@ -85,10 +90,15 @@ int CClientController::DownloadFile(CString filePath) {
 		m_statusDlg.m_info.ShowWindow(SW_SHOW); // 再展示Edit控件
 		m_statusDlg.CenterWindow(&m_remoteDlg);
 		m_statusDlg.m_info.SetActiveWindow(); // 激活窗口
-		if(hThreadDownload)
-			CloseHandle(hThreadDownload);
 	}
 	return 0;
+}
+
+// 设置文件下载结束，窗口状态
+void CClientController::DownLoadEnd()
+{
+	m_statusDlg.ShowWindow(SW_HIDE); // 先展示主窗口
+	m_remoteDlg.EndWaitCursor();
 }
 
 void CClientController::WatchData() {
@@ -161,7 +171,8 @@ void CClientController::threadDownloadFile() {
 	}
 	do {
 		// 使用消息ID对应的函数，并传入参数⑤
-		int ret = SendCommandPack(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_remoteFile, m_localFile.GetLength());
+		int ret = SendCommandPack(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_remoteFile,
+			m_localFile.GetLength(),(LPARAM)pFile);
 		if (ret < 0) {
 			TRACE("ret = %d\r\n", ret);
 			AfxMessageBox("下载文件失败");
