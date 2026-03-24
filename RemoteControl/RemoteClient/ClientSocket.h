@@ -7,14 +7,15 @@
 #include <list>
 #include <mutex>
 
-#define WM_SEND_PACK (WM_USER+1)
+#define WM_SEND_PACK (WM_USER+1) // 发包
+#define WM_SEND_PACK_ACK (WM_USER+2) // 发送响应包
 
 #pragma pack(push)
 #pragma pack(1)
 class CPacket
 {
 public:
-	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0), hEvent(INVALID_HANDLE_VALUE) {}
+	CPacket() :sHead(0), nLength(0), sCmd(0), sSum(0) {}
 	// 拷贝构造
 	CPacket(const CPacket& pack) {
 		sHead = pack.sHead;
@@ -22,7 +23,6 @@ public:
 		sCmd = pack.sCmd;
 		strData = pack.strData;
 		sSum = pack.sSum;
-		hEvent = pack.hEvent;
 	}
 
 	// 赋值构造
@@ -32,12 +32,11 @@ public:
 		sCmd = pack.sCmd;
 		strData = pack.strData;
 		sSum = pack.sSum;
-		hEvent = pack.hEvent;
 		return *this;
 	}
 
 	// 数据解析构造
-	CPacket(const BYTE* pData, int& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0), hEvent(INVALID_HANDLE_VALUE) {
+	CPacket(const BYTE* pData, int& nSize) :sHead(0), nLength(0), sCmd(0), sSum(0) {
 		int pos = 0;
 		// 包头获取
 		for (; pos < nSize - 1; ++pos) {
@@ -88,7 +87,7 @@ public:
 	}
 
 	// 封装命令
-	CPacket(WORD cmd, const BYTE* pData, size_t nSize, HANDLE hEvent) {
+	CPacket(WORD cmd, const BYTE* pData, size_t nSize) {
 		sHead = 0xFEFF;
 		nLength = (DWORD)(nSize + 4); // 加上命令、校验和
 		sCmd = cmd;
@@ -103,7 +102,6 @@ public:
 		for (size_t i = 0; i < nSize; ++i) {
 			sSum += (pData[i] & 0xFF);
 		}
-		this->hEvent = hEvent;
 	}
 
 	// 包总长度
@@ -146,8 +144,6 @@ public:
 	WORD sCmd; // 命令
 	std::string strData; // 数据
 	WORD sSum; // 校验和
-	//std::string dataPack; // 完整数据包 
-	HANDLE hEvent;
 };
 #pragma pack(pop)
 
@@ -176,6 +172,31 @@ typedef struct fileinfo {
 	BOOL HasNext;
 	char fileName[256];
 }FileInfo, * pFileInfo;
+
+enum {
+	CSM_AUTOCLOSE = 1, // Client Socket Mode
+};
+
+struct PacketData {
+	std::string strData;
+	UINT nMode;
+	PacketData(const char* pData, size_t nLen, UINT mode) {
+		strData.resize(nLen);
+		memcpy((char*)strData.data(), pData, nLen);
+		nMode = mode;
+	}
+	PacketData(const PacketData& data) {
+		strData = data.strData;
+		nMode = data.nMode;
+	}
+	PacketData& operator=(const PacketData& data) {
+		if (&data != this) {
+			strData = data.strData;
+			nMode = data.nMode;
+		}
+		return *this;
+	}
+};
 
 // 将wsa错误码转换为字符串信息
 std::string GetErrorInfo(int wsaErrorCode);
@@ -211,7 +232,7 @@ public:
 		return true;
 	}
 
-#define BUF_SIZE (1024*1024*10)
+#define BUF_SIZE (1024*1024*20)
 	int DealCommand() {
 		if (m_clnt == -1) return -1;
 		char* buf = m_buffer.data();
@@ -257,7 +278,8 @@ public:
 		}
 	}
 
-	bool SendPack(CPacket& pack, std::list<CPacket>& lstPack, bool AutoClose = true);
+	//bool SendPack(CPacket& pack, std::list<CPacket>& lstPack, bool AutoClose = true);
+	bool SendPack(HWND hWnd, CPacket& pack, bool AutoClose = true);
 
 	// 获取文件路径
 	bool GetFilePath(std::string& filepath) {
@@ -291,6 +313,7 @@ public:
 	}
 
 private:
+	UINT m_threadId;
 	// 函数指针
 	using MSGFUNC = void(CClientSocket::*)(UINT Msg, WPARAM wParam, LPARAM lParam);
 	std::map<UINT, MSGFUNC> m_mapFunc; // 消息映射函数
@@ -320,11 +343,10 @@ private:
 			UINT msg;
 			MSGFUNC func;
 		}Funcs[] = {
-			{WM_SEND_PACK,&CClientSocket::SendPack},
-
-			{(UINT) - 1,nullptr}
+			{WM_SEND_PACK,&CClientSocket::SendPacket},
+			{(UINT)-1,nullptr}
 		};
-		for(int i = 0; Funcs[i].msg != -1; i++) {
+		for (int i = 0; Funcs[i].msg != -1; i++) {
 			m_mapFunc[Funcs[i].msg] = Funcs[i].func;
 		}
 	}
@@ -346,10 +368,10 @@ private:
 		return send(m_clnt, pack.GetData().data(), pack.nLength + 6, 0) > 0 ? true : false;
 	}
 
-	void SendPack(UINT Msg, WPARAM wParam, LPARAM lParam);
+	void SendPacket(UINT Msg, WPARAM wParam, LPARAM lParam);
 
 	static unsigned __stdcall threadEntry(void* arg);
-	void threadRecvData();
+	//void threadRecvData();
 	void threadRecvData2();
 
 	BOOL InitScokEnv() {

@@ -41,8 +41,8 @@ public:
 	// 1:磁盘 2:文件信息 3:执行文件 4;下载文件 5:鼠标操作 6:发送屏幕
 	// 7:锁机 8:解锁 9:删除文件
 	// 返回值是cmd，-1:错误
-	int SendCommandPack(int nCmd, bool isAutoClose = true,
-		BYTE* pData = nullptr, size_t nLength = 0, std::list<CPacket>* lstPack = nullptr);
+	bool SendCommandPack(HWND hWnd, int nCmd, bool isAutoClose = true,
+		BYTE* pData = nullptr, size_t nLength = 0);
 
 	CPacket& GetCpacket() {
 		return CClientSocket::getInstance().GetCpacket();

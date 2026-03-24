@@ -58,24 +58,11 @@ LRESULT CClientController::SendMessage(MSG msg)
 }
 
 // plstPack用于获取应答的Packet，比如获取文件就需要来自服务端的文件数据，而鼠标这些就不需要
-int CClientController::SendCommandPack(int nCmd, bool isAutoClose,
-	BYTE* pData, size_t nLength, std::list<CPacket>* plstPack) {
+bool CClientController::SendCommandPack(HWND hWnd, int nCmd, bool isAutoClose,
+	BYTE* pData, size_t nLength) {
 	CClientSocket& pClient = CClientSocket::getInstance();
-	HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
-	std::list<CPacket> lstPack;
-	if (plstPack == nullptr) {
-		plstPack = &lstPack;
-	}
 	// 传入应答包
-	pClient.SendPack(CPacket(nCmd, pData, nLength, hEvent), *plstPack, isAutoClose);
-	if (hEvent) {
-		CloseHandle(hEvent);
-	}
-	if (plstPack->size() > 0) {
-		TRACE("cmd=%d\r\n", plstPack->front().sCmd);
-		return plstPack->front().sCmd;
-	}
-	return -1;
+	return pClient.SendPack(hWnd, CPacket(nCmd, pData, nLength), isAutoClose);
 }
 
 int CClientController::DownloadFile(CString filePath) {
@@ -87,7 +74,7 @@ int CClientController::DownloadFile(CString filePath) {
 		HANDLE hThreadDownload = (HANDLE)_beginthreadex(NULL, 0,
 			&CClientController::threadEntryDownloadFile, this, 0, &m_threadIdDown);
 		// 不超时，即wait失败，错误的句柄
-		if (WaitForSingleObject(hThreadDownload, 0) != WAIT_TIMEOUT) {
+		if (hThreadDownload && WaitForSingleObject(hThreadDownload, 0) != WAIT_TIMEOUT) {
 			CloseHandle(hThreadDownload);
 			return -1;
 		}
@@ -98,7 +85,8 @@ int CClientController::DownloadFile(CString filePath) {
 		m_statusDlg.m_info.ShowWindow(SW_SHOW); // 再展示Edit控件
 		m_statusDlg.CenterWindow(&m_remoteDlg);
 		m_statusDlg.m_info.SetActiveWindow(); // 激活窗口
-		CloseHandle(hThreadDownload);
+		if(hThreadDownload)
+			CloseHandle(hThreadDownload);
 	}
 	return 0;
 }
@@ -173,7 +161,7 @@ void CClientController::threadDownloadFile() {
 	}
 	do {
 		// 使用消息ID对应的函数，并传入参数⑤
-		int ret = SendCommandPack(4, false, (BYTE*)(LPCSTR)m_remoteFile, m_localFile.GetLength());
+		int ret = SendCommandPack(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_remoteFile, m_localFile.GetLength());
 		if (ret < 0) {
 			TRACE("ret = %d\r\n", ret);
 			AfxMessageBox("下载文件失败");
@@ -226,7 +214,9 @@ void CClientController::threadWatchData() {
 		if (m_watchDlg.isHasData() == false) {
 			// 包含了初始化网络，1：自动关闭，表示只需要发送一个请求
 			std::list<CPacket> lstPack;
-			int ret = SendCommandPack(6, true, NULL, 0, &lstPack);
+			int ret = SendCommandPack(m_watchDlg.GetSafeHwnd(), 6, true, NULL, 0);
+			// TODO:添加消息响应函数
+			// 控制发送频率
 			if (ret == 6) {
 				if (CClientTool::Bytes2Image(m_watchDlg.m_image, lstPack.front().strData) != -1) {
 					m_watchDlg.SetDataStatus(true);

@@ -181,7 +181,7 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 // 连接测试
 void CRemoteClientDlg::OnBnClickedBtntestconn()
 {
-	int ret = CClientController::getInstance().SendCommandPack(2001);
+	int ret = CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 2001);
 	TRACE("ret = %d\r\n", ret);
 }
 
@@ -189,7 +189,7 @@ void CRemoteClientDlg::OnBnClickedBtntestconn()
 void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 {
 	std::list<CPacket> lstPack;
-	int ret = CClientController::getInstance().SendCommandPack(1, true, NULL, 0, &lstPack);
+	int ret = CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 1);
 	TRACE("ret = %d\r\n", ret);
 	if (ret < 0 || lstPack.size() <= 0) {
 		AfxMessageBox("发送命令包失败");
@@ -249,8 +249,8 @@ void CRemoteClientDlg::LoadFileInfo()
 	m_list.DeleteAllItems();
 	// 需要不断接收服务端发过来的文件信息，要长连接
 	std::list<CPacket> lstPack;
-	int ret = controller.SendCommandPack(2, false, (BYTE*)(LPCTSTR)strPath,
-		strPath.GetLength(), &lstPack);
+	int ret = controller.SendCommandPack(GetSafeHwnd(), 2, false, (BYTE*)(LPCTSTR)strPath,
+		strPath.GetLength());
 	if (ret < 0) {
 		TRACE("ret = %d\r\b", ret);
 		return;
@@ -286,8 +286,8 @@ void CRemoteClientDlg::LoadCurrentFileInfo()
 
 	// 获取文件信息
 	std::list<CPacket> lstPack;
-	int ret = controller.SendCommandPack(2, false, (BYTE*)(LPCTSTR)strPath,
-		strPath.GetLength(), &lstPack);
+	int ret = controller.SendCommandPack(GetSafeHwnd(), 2, false, (BYTE*)(LPCTSTR)strPath,
+		strPath.GetLength());
 	if (ret < 0) {
 		TRACE("ret = %d\r\b", ret);
 		return;
@@ -357,7 +357,7 @@ void CRemoteClientDlg::OnDeleteFile()
 	int mark = m_list.GetSelectionMark();
 	CString strFile = m_list.GetItemText(mark, 0);
 	strPath += strFile;
-	int ret = CClientController::getInstance().SendCommandPack(
+	int ret = CClientController::getInstance().SendCommandPack(GetSafeHwnd(),
 		9, true, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	if (ret < 0) {
 		TRACE("ret = %d\r\n", ret);
@@ -373,7 +373,7 @@ void CRemoteClientDlg::OnOpenFile()
 	int mark = m_list.GetSelectionMark();
 	CString strFile = m_list.GetItemText(mark, 0); // 获取文件名
 	strPath += strFile;
-	int ret = CClientController::getInstance().SendCommandPack(
+	int ret = CClientController::getInstance().SendCommandPack(GetSafeHwnd(),
 		3, true, (BYTE*)(LPCSTR)strPath, strPath.GetLength());
 	if (ret < 0) {
 		AfxMessageBox("打开文件失败");
