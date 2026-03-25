@@ -72,7 +72,7 @@ BOOL CWatchDlg::OnInitDialog()
 {
 	CDialog::OnInitDialog();
 
-	SetTimer(0, 10, NULL); // 10ms发送一个WM_TIMER消息，取数据
+	//SetTimer(0, 10, NULL); // 10ms发送一个WM_TIMER消息，取数据
 	/*m_ObjHeight = -1;
 	m_ObjWidth = -1;
 	m_hasData = false;*/
@@ -156,6 +156,7 @@ void CWatchDlg::OnLButtonDown(UINT nFlags, CPoint point)
 		mouse.nAction = 4; // 按下
 		// 包
 		CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 5, true, (BYTE*)&mouse, sizeof(MouseEvent));
+		TRACE("发送鼠标dianji消息\r\n");
 	}
 	CDialog::OnLButtonDown(nFlags, point);
 }

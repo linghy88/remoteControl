@@ -46,7 +46,7 @@ BOOL CRemoteClientApp::InitInstance()
 	CWinApp::InitInstance();
 	AfxEnableControlContainer();
 
-	// ✅ MFC 类用原始 new，无编译错误
+	// MFC 类用原始 new，无编译错误
 	CShellManager* pShellManager = new CShellManager;
 
 	CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(CMFCVisualManagerWindows));
@@ -55,7 +55,7 @@ BOOL CRemoteClientApp::InitInstance()
 	// 3. 恢复 DEBUG_NEW（自定义代码继续检测）
 #pragma pop_macro("new")
 
-// ✅ 自定义代码：DEBUG_NEW 生效，可定位泄漏
+// 自定义代码：DEBUG_NEW 生效，可定位泄漏
 	CClientController::getInstance().InitController();
 	INT_PTR nResponse = CClientController::getInstance().Invoke(m_pMainWnd);
 	if (nResponse == IDOK)

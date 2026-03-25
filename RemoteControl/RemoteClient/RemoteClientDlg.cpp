@@ -182,8 +182,7 @@ HCURSOR CRemoteClientDlg::OnQueryDragIcon()
 // 连接测试
 void CRemoteClientDlg::OnBnClickedBtntestconn()
 {
-	int ret = CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 2001);
-	TRACE("ret = %d\r\n", ret);
+	CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 2001);
 }
 
 // 获取磁盘分区信息
@@ -414,6 +413,7 @@ LRESULT CRemoteClientDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam) {
 	else {
 		if (pack != nullptr) {
 			CPacket head = *pack;
+			TRACE("cmd=%d\r\n", pack->sCmd);
 			switch (pack->sCmd) {
 			case 1: // 驱动信息
 			{
@@ -480,9 +480,6 @@ LRESULT CRemoteClientDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam) {
 					size_t wLen = fwrite(head.strData.c_str(), 1, head.strData.size(), (FILE*)lParam);
 					count += (long long)wLen;
 				}
-
-
-
 			}
 			case 9: // 删除
 				TRACE("删除文件\r\n");

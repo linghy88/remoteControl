@@ -316,6 +316,7 @@ public:
 	}
 
 private:
+	HANDLE threadInvoke;
 	UINT m_threadId;
 	// 函数指针
 	using MSGFUNC = void(CClientSocket::*)(UINT Msg, WPARAM wParam, LPARAM lParam);
@@ -333,10 +334,15 @@ private:
 
 	CClientSocket() :m_ip(INADDR_ANY), m_port(0), m_clnt(INVALID_SOCKET),
 		m_threadDealInfo(INVALID_HANDLE_VALUE),
-		m_hThread(INVALID_HANDLE_VALUE) {
+		m_hThread(INVALID_HANDLE_VALUE){
 		if (!InitScokEnv()) {
 			MessageBox(NULL, _T("无法初始化套接字环境"), _T("初始化错误"), MB_OK | MB_ICONERROR);
 			exit(0);
+		}
+		threadInvoke = CreateEvent(NULL, TRUE, FALSE, NULL);
+		m_hThread = (HANDLE)_beginthreadex(NULL, 0, threadEntry, this, 0, &m_threadId);
+		if (threadInvoke && WaitForSingleObject(threadInvoke, 100)==WAIT_TIMEOUT) {
+			TRACE("消息处理线程，创建失败！\r\n");
 		}
 		struct
 		{

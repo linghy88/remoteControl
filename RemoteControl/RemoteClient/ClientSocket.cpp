@@ -45,9 +45,6 @@ std::string GetErrorInfo(int wsaErrorCode)
 // 发送消息和数据到消息调用线程
 bool CClientSocket::SendPack(HWND hWnd, CPacket& pack, bool AutoClose, LPARAM lParam)
 {
-	if (m_hThread == INVALID_HANDLE_VALUE) {
-		m_hThread = (HANDLE)_beginthreadex(NULL, 0, threadEntry, this, 0, &m_threadId);
-	}
 	std::string strdata = pack.GetData();
 	UINT nMode = AutoClose ? CSM_AUTOCLOSE : 0;
 	return PostThreadMessage(m_threadId, WM_SEND_PACK,
@@ -61,9 +58,9 @@ void CClientSocket::SendPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
 	// 通过new的方式发送，避免在传递过程中，由于变量析构导致数据问题
 	PacketData data = *(PacketData*)wParam;
 	delete (PacketData*)wParam; // 需要主动delete
-	TRACE("sock=%d\r\n", m_clnt);
 	if (InitScoket() == true) {
-		int ret = send(m_clnt, (char*)&data.strData, (int)lParam, 0); // 发送消息
+		TRACE("包长度%d\r\n", data.strData.size());
+		int ret = send(m_clnt, (char*)data.strData.c_str(), (int)data.strData.size(), 0); // 发送消息
 		TRACE("ret=%d\r\n", ret);
 		if (ret > 0) {
 			std::string strBuffer;
@@ -72,6 +69,7 @@ void CClientSocket::SendPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
 			int index = 0;
 			while (m_clnt != INVALID_SOCKET) {
 				int readLen = recv(m_clnt, pBuffer + index, BUF_SIZE - index, 0);
+				TRACE("readlen=%d\r\n", readLen);
 				if (readLen > 0) {
 					index += readLen;
 					int dealLen = index;
@@ -178,10 +176,12 @@ unsigned __stdcall CClientSocket::threadEntry(void* arg) {
 // 消息处理调用线程
 void CClientSocket::threadRecvData2()
 {
+	SetEvent(threadInvoke); // 线程启动成功，唤醒
 	MSG msg;
 	while (::GetMessage(&msg, NULL, 0, 0)) {
 		TranslateMessage(&msg);
 		DispatchMessage(&msg);
+		TRACE("receive message:%08x\r\n", msg.message);
 		if (m_mapFunc.find(msg.message) != m_mapFunc.end()) {
 			(this->*m_mapFunc[msg.message])(msg.message, msg.wParam, msg.lParam);
 		}

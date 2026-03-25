@@ -172,7 +172,7 @@ void CClientController::threadDownloadFile() {
 	do {
 		// 使用消息ID对应的函数，并传入参数⑤
 		int ret = SendCommandPack(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_remoteFile,
-			m_localFile.GetLength(),(LPARAM)pFile);
+			m_localFile.GetLength(), (LPARAM)pFile);
 		if (ret < 0) {
 			TRACE("ret = %d\r\n", ret);
 			AfxMessageBox("下载文件失败");
@@ -221,21 +221,23 @@ unsigned __stdcall CClientController::threadEntryWatchData(void* arg) {
 
 void CClientController::threadWatchData() {
 	Sleep(50);
+	ULONGLONG nTick = GetTickCount64();
 	while (m_isClosed == false) { // 对话框没有关闭
 		if (m_watchDlg.isHasData() == false) {
+			if ((GetTickCount64() - nTick) < 200)
+				Sleep(DWORD(200 - (GetTickCount64() - nTick)));
+			nTick = GetTickCount64();
 			// 包含了初始化网络，1：自动关闭，表示只需要发送一个请求
 			std::list<CPacket> lstPack;
-			int ret = SendCommandPack(m_watchDlg.GetSafeHwnd(), 6, true, NULL, 0);
+			bool ret = SendCommandPack(m_watchDlg.GetSafeHwnd(), 6, true, NULL, 0);
 			// TODO:添加消息响应函数
 			// 控制发送频率
-			if (ret == 6) {
-				if (CClientTool::Bytes2Image(m_watchDlg.m_image, lstPack.front().strData) != -1) {
-					m_watchDlg.SetDataStatus(true);
-					TRACE("刷新图片缓存完成\r\n");
-				}
-				else {
-					TRACE("获取图片失败!\r\n");
-				}
+			if (ret == 1) {
+				TRACE("刷新图片缓存完成\r\n");
+				m_watchDlg.SetDataStatus(true);
+			}
+			else {
+				TRACE("获取图片失败!\r\n");
 			}
 		}
 		// 避免SendData时，客户端连接异常断开，导致CPU无限循环发CPacket
