@@ -1,9 +1,12 @@
 ﻿
 // RemoteClientDlg.h: 头文件
-//
-
 #pragma once
 #include "StatusDlg.h"
+#include "RemoteClient.h"
+#include "afxdialogex.h"
+#include "ClientSocket.h"
+#include "WatchDlg.h"
+#include <string>
 #define WM_SEND_PACKET (WM_USER+1) // 自定义消息ID①
 
 #ifndef WM_SEND_PACK_ACK
@@ -39,20 +42,31 @@ protected:
 	DECLARE_MESSAGE_MAP()
 
 public:
-	afx_msg void OnBnClickedBtntestconn();
+	CTreeCtrl m_tree;
 	DWORD m_serv_address;
 	CString m_port;
-	afx_msg void OnBnClickedBtnFileinfo();
-	CTreeCtrl m_tree;
-	afx_msg void OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
 	CStatusDlg m_dlgStatus;
+	afx_msg void OnBnClickedBtntestconn();
+	afx_msg void OnBnClickedBtnFileinfo();
+	afx_msg void OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
+	// 初始化UI数据
+	void InitUiData();
+	// 加载磁盘目录
+	void AckDrivers(const std::string& drivers); 
+	// 展示文件夹信息
+	void AckFileInfo(const FileInfo& pInfo, HTREEITEM hTree);
+	// 下载文件到本地
+	void AckDownLoadFile(const std::string& strData, FILE* pFile);
+	// 删除后，重新刷新
+	void AckDeleteFile(const FileInfo& pInfo);
+	// 执行ACK确认
+	void DealCommand(WORD cmd, std::string& strData, LPARAM lParam);
 private:	
 	// 获取树目录的路径
 	CString GetPath(HTREEITEM hTree);
 	void DeleteAllChildren(HTREEITEM hTree);
 	void LoadFileInfo(); // 重新加载文件信息
 	void LoadCurrentFileInfo(); // 加载当前文件信息
-	
 public:
 	afx_msg void OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult);
 	// 显示文件
@@ -62,7 +76,6 @@ public:
 	afx_msg void OnDeleteFile();
 	afx_msg void OnOpenFile();
 	afx_msg void OnBnClickedBtnStartWatch();
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	afx_msg void OnIpnFieldchangedIpaddressServ(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnEnChangeEditPort();
 	afx_msg LRESULT OnSendPackAck(WPARAM wParam, LPARAM lParam);

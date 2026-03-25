@@ -23,7 +23,6 @@ public:
 	CClientController(CClientController& cc) = delete;
 	CClientController operator=(CClientController& cc) = delete;
 
-	LRESULT SendMessage(MSG msg);
 	// 更新ip和port
 	void UpdateAddress(int ip, int port) {
 		CClientSocket::getInstance().UpdataAddress(ip, port);
@@ -42,22 +41,12 @@ public:
 	bool SendCommandPack(HWND hWnd, int nCmd, bool isAutoClose = true,
 		BYTE* pData = nullptr, size_t nLength = 0, LPARAM lParam = NULL);
 
-	CPacket& GetCpacket() {
-		return CClientSocket::getInstance().GetCpacket();
-	}
-	// 刷新屏幕内存数据
-	/*int FlushImage(CImage& image) {
-		return CClientTool::Bytes2Image(image, GetCpacket().strData);
-	}*/
 	// 下载文件
 	int DownloadFile(CString filePath);
 	void DownLoadEnd();
 	// 开启监视
 	void WatchData();
 
-	/*CImage& GetImage() {
-		return m_image;
-	}*/
 protected:
 	CClientController() :
 		m_statusDlg(&m_remoteDlg),
@@ -82,10 +71,6 @@ protected:
 
 	LRESULT OnShowStatus(UINT Msg, WPARAM wParam, LPARAM lParam);
 	LRESULT OnShowWatch(UINT Msg, WPARAM wParam, LPARAM lParam);
-	// _beginthread为c风格函数，函数签名只能为(void*)参数，所以定义为static
-	// 文件下载的线程入口函数
-	static unsigned __stdcall threadEntryDownloadFile(void* arg);
-	void threadDownloadFile();
 	// 监控数据传输
 	static unsigned __stdcall threadEntryWatchData(void* arg);
 	void threadWatchData();
@@ -131,9 +116,5 @@ private:
 	CString m_localFile; // 本地保存文件地址
 
 	bool m_isClosed;// 监视是否关闭
-	//CImage m_image; // 缓存图片数据
-
-	static unsigned __stdcall threadEntry(void*);
-	void threadFunc();
 };
 

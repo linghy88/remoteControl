@@ -3,14 +3,8 @@
 
 #include "pch.h"
 #include "framework.h"
-#include "RemoteClient.h"
 #include "RemoteClientDlg.h"
-#include "afxdialogex.h"
-#include "ClientSocket.h"
-#include "StatusDlg.h"
-#include "WatchDlg.h"
 #include"ClientController.h"
-
 #ifdef _DEBUG
 #define new DEBUG_NEW
 #endif
@@ -112,20 +106,7 @@ BOOL CRemoteClientDlg::OnInitDialog()
 		}
 	}
 
-	// 设置此对话框的图标。  当应用程序主窗口不是对话框时，框架将自动
-	//  执行此操作
-	SetIcon(m_hIcon, TRUE);			// 设置大图标
-	SetIcon(m_hIcon, FALSE);		// 设置小图标
-
-	//m_serv_address = 0x7F000001; //127.0.0.1
-	m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
-	m_port = "8889";
-	//UpdateData(); // 将控件数据流向绑定的变量，如下两个
-	CClientController& Controller = CClientController::getInstance();
-	Controller.UpdateAddress(m_serv_address, atoi(m_port));
-	UpdateData(false); // 变量流到控件
-	m_dlgStatus.Create(IDD_DLG_STATUS);
-	m_dlgStatus.ShowWindow(SW_HIDE);
+	InitUiData();
 
 	return TRUE;  // 除非将焦点设置到控件，否则返回 TRUE
 }
@@ -227,9 +208,6 @@ void CRemoteClientDlg::LoadFileInfo()
 	CString strPath = GetPath(hTreeSelect);
 	if (hTreeSelect == NULL)
 		return;
-	if (m_tree.GetChildItem(hTreeSelect) == NULL) // 没有子目录，即文件，直接返回，不展开
-		return;
-
 	DeleteAllChildren(hTreeSelect); // 在每次双击之前，先清空当前子文件，避免无限添加文件
 	m_list.DeleteAllItems();
 	TRACE("hTreeSelect = %08x\r\n", hTreeSelect);
@@ -257,6 +235,120 @@ void CRemoteClientDlg::OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult)
 {
 	*pResult = 0;
 	LoadFileInfo();
+}
+
+void CRemoteClientDlg::InitUiData()
+{
+	// 设置此对话框的图标。当应用程序主窗口不是对话框时，框架将自动执行此操作
+	SetIcon(m_hIcon, TRUE);			// 设置大图标
+	SetIcon(m_hIcon, FALSE);		// 设置小图标
+
+	//m_serv_address = 0x7F000001; //127.0.0.1
+	m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
+	m_port = "8889";
+	CClientController& Controller = CClientController::getInstance();
+	Controller.UpdateAddress(m_serv_address, atoi(m_port));
+	UpdateData(false); // 变量流到控件
+	m_dlgStatus.Create(IDD_DLG_STATUS);
+	m_dlgStatus.ShowWindow(SW_HIDE);
+}
+
+void CRemoteClientDlg::AckDrivers(const std::string& drivers)
+{
+	std::string dr;
+	m_tree.DeleteAllItems(); // 先清空
+	for (auto c : drivers) {
+		if (c == ',') {
+			dr += ":"; // 磁盘下面以“:”结束
+			HTREEITEM hTemp = m_tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST); // 追加到根目录的最后
+			m_tree.InsertItem(_T(""), hTemp, TVI_LAST); // 添加一个空目录在下面
+			dr.clear();
+			continue;
+		}
+		dr += c;
+	}
+}
+
+void CRemoteClientDlg::AckFileInfo(const FileInfo& Info, HTREEITEM hParent)
+{
+	if (Info.IsValid) { // 是否为有效文件
+		TRACE("isdir:%01x filename:[%s]\r\n", Info.IsDirectory, Info.fileName);
+		if (Info.IsDirectory) {
+			if (!strcmp(Info.fileName, ".") || !strcmp(Info.fileName, ".."))
+				return;
+			HTREEITEM hTemp = m_tree.InsertItem(Info.fileName, hParent, TVI_LAST);
+			m_tree.InsertItem(_T(""), hTemp, TVI_LAST);
+			m_tree.Expand(hParent, TVE_EXPAND);
+		}
+		else { // 文件
+			m_list.InsertItem(0, Info.fileName); // 插入到m_list
+		}
+	}
+}
+
+void CRemoteClientDlg::AckDownLoadFile(const std::string& strData, FILE* pFile)
+{
+	static long long nLength = 0, count = 0;
+	if (nLength == 0) {
+		nLength = *(long long*)strData.c_str(); // 获取长度
+		if (nLength == 0) {
+			CClientController::getInstance().DownLoadEnd();
+			TRACE("文件长度为0\r\n");
+		}
+	}
+	else if (nLength > 0 && count >= nLength) {
+		fclose(pFile);
+		nLength = 0;
+		count = 0;
+		CClientController::getInstance().DownLoadEnd();
+		MessageBox("下载文件完成", "完成");
+	}
+	else {
+		// 写入文件
+		size_t wLen = fwrite(strData.c_str(), 1, strData.size(), pFile);
+		count += (long long)wLen;
+	}
+}
+
+void CRemoteClientDlg::AckDeleteFile(const FileInfo& Info)
+{
+	while (Info.IsValid) { // 是否为有效文件
+		TRACE("isdir:%01x filename:[%s]\r\n", Info.IsDirectory, Info.fileName);
+		if (!Info.IsDirectory) {
+			m_list.InsertItem(0, Info.fileName); // 插入到m_list
+		}
+	}
+}
+
+void CRemoteClientDlg::DealCommand(WORD cmd, std::string& strData, LPARAM lParam)
+{
+	switch (cmd) {
+	case 1: // 驱动信息
+		AckDrivers(strData);
+		TRACE("展示驱动\r\n");
+		break;
+	case 2: //展示文件信息			
+		AckFileInfo(*(FileInfo*)strData.data(), (HTREEITEM)lParam);
+		TRACE("展示文件\r\n");
+		break;
+	case 3:
+		MessageBox("打开文件完成", "操作完成", MB_ICONINFORMATION);
+		break;
+	case 4: // 文件下载	
+		AckDownLoadFile(strData, (FILE*)lParam);
+		TRACE("下载文件\r\n");
+		break;
+	case 9: // 删除
+		AckDeleteFile(*(FileInfo*)strData.data());
+		MessageBox("删除文件完成", "操作完成", MB_ICONINFORMATION);
+		break;
+	case 2001: // 测试连接
+		MessageBox("连接测试成功", "操作完成", MB_ICONINFORMATION);
+		break;
+	default:
+		TRACE("cmd错误\r\n");
+		break;
+	}
 }
 
 void CRemoteClientDlg::OnNMClickTreeDir(NMHDR* pNMHDR, LRESULT* pResult)
@@ -330,11 +422,6 @@ void CRemoteClientDlg::OnBnClickedBtnStartWatch()
 	CClientController::getInstance().WatchData();
 }
 
-void CRemoteClientDlg::OnTimer(UINT_PTR nIDEvent)
-{
-	CDialogEx::OnTimer(nIDEvent);
-}
-
 void CRemoteClientDlg::OnIpnFieldchangedIpaddressServ(NMHDR* pNMHDR, LRESULT* pResult)
 {
 	LPNMIPADDRESS pIPAddr = reinterpret_cast<LPNMIPADDRESS>(pNMHDR);
@@ -357,94 +444,14 @@ LRESULT CRemoteClientDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam) {
 	if (lParam == -1 || lParam == -2) {
 		TRACE("失败：%d\r\n", (int)lParam);
 	}
+	else if (lParam == 1) {
+		TRACE("对方套接字关闭失败：%d\r\n", (int)lParam);
+	}
 	else {
 		if (pack != nullptr) {
 			CPacket head = *pack;
 			TRACE("cmd=%d\r\n", pack->sCmd);
-			switch (pack->sCmd) {
-			case 1: // 驱动信息
-			{
-				std::string drivers = head.strData;
-				std::string dr;
-				m_tree.DeleteAllItems(); // 先清空
-				for (auto c : drivers) {
-					if (c == ',') {
-						dr += ":"; // 磁盘下面以“:”结束
-						HTREEITEM hTemp = m_tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST); // 追加到根目录的最后
-						m_tree.InsertItem(_T(""), hTemp, TVI_LAST); // 添加一个空目录在下面
-						dr.clear();
-						continue;
-					}
-					dr += c;
-				}
-			}
-			break;
-			case 2: //展示文件信息
-			{
-				pFileInfo pInfo = (pFileInfo)head.strData.data(); // 拿到服务端返回的数据
-				if (pInfo->IsValid) { // 是否为有效文件
-					TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
-					if (pInfo->IsDirectory) {
-						if (!strcmp(pInfo->fileName, ".") || !strcmp(pInfo->fileName, "..")) {
-							break;
-						}
-						HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, HTREEITEM(lParam), TVI_LAST);
-						m_tree.InsertItem(_T(""), hTemp, TVI_LAST);
-						m_tree.Expand(HTREEITEM(lParam), TVE_EXPAND);
-					}
-					else { // 文件
-						m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
-					}
-				}
-			}
-			break;
-			case 3:
-				TRACE("运行文件\r\n");
-				break;
-			case 4: // 文件下载
-			{
-				static long long nLength = 0, count = 0;
-				if (nLength == 0) {
-					nLength = *(long long*)head.strData.c_str(); // 获取长度
-					if (nLength == 0) {
-						CClientController::getInstance().DownLoadEnd();
-						TRACE("文件长度为0\r\n");
-					}
-					break;
-				}
-				else if (nLength > 0 && count >= nLength) {
-					fclose((FILE*)lParam);
-					nLength = 0;
-					count = 0;
-					CClientController::getInstance().DownLoadEnd();
-					MessageBox("下载文件完成", "完成");
-				}
-				else {
-					// 写入文件
-					size_t wLen = fwrite(head.strData.c_str(), 1, head.strData.size(), (FILE*)lParam);
-					count += (long long)wLen;
-				}
-				break;
-			}
-			case 9: // 删除
-			{
-				pFileInfo pInfo = (pFileInfo)head.strData.data(); // 拿到服务端返回的数据
-				while (pInfo->IsValid) { // 是否为有效文件
-					TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
-					if (!pInfo->IsDirectory) {
-						m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
-					}
-				}
-			}
-			TRACE("删除文件\r\n");
-			break;
-			case 2001: // 测试连接
-				TRACE("连接测试\r\n");
-				break;
-			default:
-				TRACE("cmd错误\r\n");
-				break;
-			}
+			DealCommand(pack->sCmd, head.strData, lParam);
 		}
 	}
 	delete pack;
