@@ -232,7 +232,6 @@ void CWatchDlg::OnMouseMove(UINT nFlags, CPoint point)
 		mouse.nButton = 8; // 移动
 		// 包
 		CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 5, true, (BYTE*)&mouse, sizeof(MouseEvent));
-		TRACE("发送鼠标移动消息\r\n");
 	}
 	CDialog::OnMouseMove(nFlags, point);
 }

@@ -191,6 +191,7 @@ struct PacketData {
 	PacketData(const PacketData& data) {
 		strData = data.strData;
 		nMode = data.nMode;
+		lParam = data.lParam;
 	}
 	PacketData& operator=(const PacketData& data) {
 		if (&data != this) {

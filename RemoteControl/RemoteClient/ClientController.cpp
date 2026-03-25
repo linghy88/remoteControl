@@ -27,7 +27,7 @@ int CClientController::InitController()
 {
 	m_hEvent = (HANDLE)_beginthreadex(nullptr, 0, threadEntry,
 		this, NULL, &m_threadId);
-	//m_statusDlg.Create(IDD_DLG_STATUS, &m_remoteDlg);
+	m_statusDlg.Create(IDD_DLG_STATUS, &m_remoteDlg);
 	//m_watchDlg.Create(IDD_DLG_WATCH, &m_remoteDlg);
 	return 0;
 }
@@ -69,29 +69,33 @@ int CClientController::DownloadFile(CString filePath) {
 	// 打开文件选择对话框
 	CFileDialog dlg(FALSE, NULL, filePath,
 		OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, NULL, &m_remoteDlg);
-
-	if (dlg.DoModal() == IDOK) {
-		FILE* pFile = NULL;
-		errno_t err = fopen_s(&pFile, m_localFile, "wb+");
-		if (err != 0) {
-			m_remoteDlg.EndWaitCursor();
-			AfxMessageBox("打开文件失败");
-			m_statusDlg.ShowWindow(SW_HIDE); // 下载完成/失败，就隐藏窗口
-			CloseSock();
-			return -1;
-		}
-		bool ret = SendCommandPack(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_remoteFile,
-			m_localFile.GetLength(), (LPARAM)pFile);
-
-		m_remoteFile = filePath;
-		m_localFile = dlg.GetPathName();
-		m_statusDlg.ShowWindow(SW_SHOW); // 先展示主窗口
-		m_statusDlg.m_info.SetWindowText("文件下载中");
-		m_statusDlg.m_info.ShowWindow(SW_SHOW); // 再展示Edit控件
-		m_statusDlg.CenterWindow(&m_remoteDlg);
-		m_statusDlg.m_info.SetActiveWindow(); // 激活窗口
+	if (dlg.DoModal() != IDOK) {
+		return 0;
+		TRACE("创建对话框失败");
 	}
-	return 0;
+	m_remoteFile = filePath;
+	m_localFile = dlg.GetPathName();
+	TRACE("m_localFile=%s\r\n", m_localFile);
+
+	FILE* pFile = NULL;
+
+	errno_t err = fopen_s(&pFile, m_localFile, "wb+");
+	if (err != 0) {
+		m_remoteDlg.EndWaitCursor();
+		AfxMessageBox("打开文件失败");
+		CloseSock();
+		return -1;
+	}
+	
+	m_statusDlg.ShowWindow(SW_SHOW);
+	m_statusDlg.CenterWindow(&m_remoteDlg);
+	m_statusDlg.m_info.SetWindowText("文件下载中");
+	m_statusDlg.m_info.ShowWindow(SW_SHOW);
+	m_statusDlg.SetActiveWindow();
+
+	bool ret = SendCommandPack(m_remoteDlg, 4, false, (BYTE*)(LPCSTR)m_remoteFile,
+		m_remoteFile.GetLength(), (LPARAM)pFile);
+	return ret;
 }
 
 // 设置文件下载结束，窗口状态

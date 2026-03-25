@@ -58,6 +58,7 @@ BOOL CRemoteClientApp::InitInstance()
 // 自定义代码：DEBUG_NEW 生效，可定位泄漏
 	CClientController::getInstance().InitController();
 	INT_PTR nResponse = CClientController::getInstance().Invoke(m_pMainWnd);
+
 	if (nResponse == IDOK)
 	{
 		// TODO: 处理确定逻辑

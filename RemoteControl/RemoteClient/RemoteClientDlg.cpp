@@ -188,23 +188,10 @@ void CRemoteClientDlg::OnBnClickedBtntestconn()
 // 获取磁盘分区信息
 void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 {
+
 	bool ret = CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 1);
 	if (!ret) {
 		AfxMessageBox("发送命令包失败");
-	}
-	CPacket head /*= lstPack.front()*/;
-	std::string drivers = head.strData;
-	std::string dr;
-	m_tree.DeleteAllItems(); // 先清空
-	for (auto c : drivers) {
-		if (c == ',') {
-			dr += ":"; // 磁盘下面以“:”结束
-			HTREEITEM hTemp = m_tree.InsertItem(dr.c_str(), TVI_ROOT, TVI_LAST); // 追加到根目录的最后
-			m_tree.InsertItem(_T(""), hTemp, TVI_LAST); // 添加一个空目录在下面
-			dr.clear();
-			continue;
-		}
-		dr += c;
 	}
 }
 
@@ -245,34 +232,13 @@ void CRemoteClientDlg::LoadFileInfo()
 
 	DeleteAllChildren(hTreeSelect); // 在每次双击之前，先清空当前子文件，避免无限添加文件
 	m_list.DeleteAllItems();
-	// 需要不断接收服务端发过来的文件信息，要长连接
-	std::list<CPacket> lstPack;
-	int ret = controller.SendCommandPack(GetSafeHwnd(), 2, false, (BYTE*)(LPCTSTR)strPath,
-		strPath.GetLength());
-	if (ret < 0) {
+	TRACE("hTreeSelect = %08x\r\n", hTreeSelect);
+	bool ret = controller.SendCommandPack(GetSafeHwnd(), 2, false, (BYTE*)(LPCTSTR)strPath,
+		strPath.GetLength(), (LPARAM)hTreeSelect);
+	if (!ret) {
 		TRACE("ret = %d\r\b", ret);
 		return;
 	}
-	if (lstPack.size() > 0) {
-		TRACE("lstPack.size:%d\r\n", lstPack.size());
-		for (auto it : lstPack) {
-			pFileInfo pInfo = (pFileInfo)it.strData.data(); // 拿到服务端返回的数据
-			if (pInfo->IsValid) { // 是否为有效文件
-				TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
-				if (pInfo->IsDirectory) {
-					if (!strcmp(pInfo->fileName, ".") || !strcmp(pInfo->fileName, "..")) {
-						continue;
-					}
-					HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, hTreeSelect, TVI_LAST);
-					m_tree.InsertItem(_T(""), hTemp, TVI_LAST);
-				}
-				else { // 文件
-					m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
-				}
-			}
-		}
-	}
-	controller.CloseSock();
 }
 
 void CRemoteClientDlg::LoadCurrentFileInfo()
@@ -281,27 +247,8 @@ void CRemoteClientDlg::LoadCurrentFileInfo()
 	HTREEITEM hTree = m_tree.GetSelectedItem(); // 获取当前文件夹item
 	CString strPath = GetPath(hTree);
 	m_list.DeleteAllItems();
-
-	// 获取文件信息
-	std::list<CPacket> lstPack;
-	int ret = controller.SendCommandPack(GetSafeHwnd(), 2, false, (BYTE*)(LPCTSTR)strPath,
+	controller.SendCommandPack(GetSafeHwnd(), 2, false, (BYTE*)(LPCTSTR)strPath,
 		strPath.GetLength());
-	if (ret < 0) {
-		TRACE("ret = %d\r\b", ret);
-		return;
-	}
-	pFileInfo pInfo = (pFileInfo)lstPack.front().strData.data(); // 拿到服务端返回的数据
-	while (pInfo->IsValid) { // 是否为有效文件
-		TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
-		if (!pInfo->IsDirectory) {
-			m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
-		}
-		int cmd = controller.DealCommand(); // 再次接收下一个数据
-		TRACE("ack:%d\r\n,", cmd);
-		if (cmd < 0) return;
-		pInfo = (pFileInfo)lstPack.front().strData.data(); // 更新pInfo
-	}
-	controller.CloseSock();
 }
 
 
@@ -417,10 +364,6 @@ LRESULT CRemoteClientDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam) {
 			switch (pack->sCmd) {
 			case 1: // 驱动信息
 			{
-				bool ret = CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 1);
-				if (!ret) {
-					AfxMessageBox("发送命令包失败");
-				}
 				std::string drivers = head.strData;
 				std::string dr;
 				m_tree.DeleteAllItems(); // 先清空
@@ -447,6 +390,7 @@ LRESULT CRemoteClientDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam) {
 						}
 						HTREEITEM hTemp = m_tree.InsertItem(pInfo->fileName, HTREEITEM(lParam), TVI_LAST);
 						m_tree.InsertItem(_T(""), hTemp, TVI_LAST);
+						m_tree.Expand(HTREEITEM(lParam), TVE_EXPAND);
 					}
 					else { // 文件
 						m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
@@ -457,14 +401,14 @@ LRESULT CRemoteClientDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam) {
 			case 3:
 				TRACE("运行文件\r\n");
 				break;
-			case 4:
+			case 4: // 文件下载
 			{
 				static long long nLength = 0, count = 0;
 				if (nLength == 0) {
 					nLength = *(long long*)head.strData.c_str(); // 获取长度
 					if (nLength == 0) {
 						CClientController::getInstance().DownLoadEnd();
-						MessageBox("文件长度为0", "错误");
+						TRACE("文件长度为0\r\n");
 					}
 					break;
 				}
@@ -473,17 +417,27 @@ LRESULT CRemoteClientDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam) {
 					nLength = 0;
 					count = 0;
 					CClientController::getInstance().DownLoadEnd();
-					AfxMessageBox("下载文件完成");
+					MessageBox("下载文件完成", "完成");
 				}
 				else {
 					// 写入文件
 					size_t wLen = fwrite(head.strData.c_str(), 1, head.strData.size(), (FILE*)lParam);
 					count += (long long)wLen;
 				}
+				break;
 			}
 			case 9: // 删除
-				TRACE("删除文件\r\n");
-				break;
+			{
+				pFileInfo pInfo = (pFileInfo)head.strData.data(); // 拿到服务端返回的数据
+				while (pInfo->IsValid) { // 是否为有效文件
+					TRACE("isdir:%01x filename:[%s]\r\n", pInfo->IsDirectory, pInfo->fileName);
+					if (!pInfo->IsDirectory) {
+						m_list.InsertItem(0, pInfo->fileName); // 插入到m_list
+					}
+				}
+			}
+			TRACE("删除文件\r\n");
+			break;
 			case 2001: // 测试连接
 				TRACE("连接测试\r\n");
 				break;

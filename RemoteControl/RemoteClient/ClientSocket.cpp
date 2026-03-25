@@ -59,7 +59,6 @@ void CClientSocket::SendPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
 	PacketData data = *(PacketData*)wParam;
 	delete (PacketData*)wParam; // 需要主动delete
 	if (InitScoket() == true) {
-		TRACE("包长度%d\r\n", data.strData.size());
 		int ret = send(m_clnt, (char*)data.strData.c_str(), (int)data.strData.size(), 0); // 发送消息
 		TRACE("ret=%d\r\n", ret);
 		if (ret > 0) {
@@ -72,18 +71,28 @@ void CClientSocket::SendPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
 				TRACE("readlen=%d\r\n", readLen);
 				if (readLen > 0) {
 					index += readLen;
-					int dealLen = index;
-					CPacket pack((BYTE*)pBuffer, dealLen);
-					if (dealLen > 0) {
-						// 使用new来传递，接收方使用局部变量接收后，delete
-						::SendMessage(hWnd, WM_SEND_PACK_ACK, (WPARAM)new CPacket(pack), data.lParam);
-						if (data.nMode & CSM_AUTOCLOSE) {
-							CloseSock();
-							return;
+					int dealLen = 0;
+					while (index > 0) {
+						dealLen = index;
+						CPacket pack((BYTE*)pBuffer, dealLen);
+						if (dealLen > 0) {
+							// 使用new来传递，接收方使用局部变量接收后，delete
+							::SendMessage(hWnd, WM_SEND_PACK_ACK, (WPARAM)new CPacket(pack), data.lParam);
+							if (data.nMode & CSM_AUTOCLOSE) {
+								CloseSock();
+								return;
+							}
+							index -= dealLen;
+							TRACE("index = %d deallen=%d\r\n", index, dealLen);
+							memmove(pBuffer, pBuffer + dealLen, index);
 						}
-						index -= dealLen;
-						strBuffer.erase(strBuffer.begin(), strBuffer.begin() + dealLen);
+						else {
+							break;
+						}
 					}
+				}
+				else {
+					CloseSock();
 				}
 			}
 		}
@@ -181,7 +190,6 @@ void CClientSocket::threadRecvData2()
 	while (::GetMessage(&msg, NULL, 0, 0)) {
 		TranslateMessage(&msg);
 		DispatchMessage(&msg);
-		TRACE("receive message:%08x\r\n", msg.message);
 		if (m_mapFunc.find(msg.message) != m_mapFunc.end()) {
 			(this->*m_mapFunc[msg.message])(msg.message, msg.wParam, msg.lParam);
 		}
