@@ -350,7 +350,7 @@ private:
 			UINT msg;
 			MSGFUNC func;
 		}Funcs[] = {
-			{WM_SEND_PACK,&CClientSocket::SendPacket},
+			{WM_SEND_PACK,&CClientSocket::DealPacket},
 			{(UINT)-1,nullptr}
 		};
 		for (int i = 0; Funcs[i].msg != -1; i++) {
@@ -375,7 +375,7 @@ private:
 		return send(m_clnt, pack.GetData().data(), pack.nLength + 6, 0) > 0 ? true : false;
 	}
 
-	void SendPacket(UINT Msg, WPARAM wParam, LPARAM lParam);
+	void DealPacket(UINT Msg, WPARAM wParam, LPARAM lParam);
 
 	static unsigned __stdcall threadEntry(void* arg);
 	//void threadRecvData();

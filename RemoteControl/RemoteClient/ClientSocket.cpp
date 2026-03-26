@@ -17,31 +17,6 @@ std::string GetErrorInfo(int wsaErrorCode)
 	return strInfo;
 }
 
-//bool CClientSocket::SendPack(CPacket& pack, std::list<CPacket>& lstPack, bool AutoClose)
-//{
-//	if (m_clnt == INVALID_SOCKET && m_threadDealInfo == INVALID_HANDLE_VALUE) {
-//		m_threadDealInfo = (HANDLE)_beginthreadex(NULL, 0, threadEntry, this, 0, 0);
-//		TRACE("thread start\r\n");
-//	}
-//
-//	m_mtx.lock();
-//	m_lstSend.push_back(pack); // 将要发送的包填入发送队列
-//	// 必须使用std::list<CPacket>&引用才能拿到应答包
-//	auto it = m_mapAck.insert(std::pair<HANDLE, std::list<CPacket>&>(pack.hEvent, lstPack));
-//	m_mapAutoClose[pack.hEvent] = AutoClose;
-//	m_mtx.unlock();
-//	TRACE("threadId=%d\r\n", GetCurrentThreadId());
-//	WaitForSingleObject(pack.hEvent, INFINITE);
-//	TRACE("threadId=%d\r\n", GetCurrentThreadId());
-//	if (it.first != m_mapAck.end()) {
-//		m_mtx.lock();
-//		m_mapAck.erase(pack.hEvent);// 删除应答队列里对应的
-//		m_mtx.unlock();
-//		return true;
-//	}
-//	return false;
-//}
-
 // 发送消息和数据到消息调用线程
 bool CClientSocket::SendPack(HWND hWnd, CPacket& pack, bool AutoClose, LPARAM lParam)
 {
@@ -56,7 +31,7 @@ bool CClientSocket::SendPack(HWND hWnd, CPacket& pack, bool AutoClose, LPARAM lP
 }
 
 // 解包发送ACK包数据
-void CClientSocket::SendPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
+void CClientSocket::DealPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
 {
 	HWND hWnd = (HWND)lParam;
 	// 通过new的方式发送，避免在传递过程中，由于变量析构导致数据问题

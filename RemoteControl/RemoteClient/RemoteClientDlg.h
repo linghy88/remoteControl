@@ -7,7 +7,6 @@
 #include "ClientSocket.h"
 #include "WatchDlg.h"
 #include <string>
-#define WM_SEND_PACKET (WM_USER+1) // 自定义消息ID①
 
 #ifndef WM_SEND_PACK_ACK
 #define WM_SEND_PACK_ACK (WM_USER+2)
