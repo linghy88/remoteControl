@@ -377,7 +377,7 @@ protected:
 	int DeleteLocalFile(std::list<CPacket>& lstPackets, CPacket& inPack)
 	{
 		std::string filePath = inPack.strData;
-		DeleteFile((LPCSTR)filePath.c_str());
+		DeleteFile((LPCWSTR)filePath.c_str());
 		CPacket pack(9, NULL, 0);
 		lstPackets.emplace_back(pack);
 		return 0;
