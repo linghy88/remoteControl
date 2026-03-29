@@ -22,7 +22,7 @@ public:
 		if (PathFileExists(strTargetSysPath)) {
 			MessageBox(NULL, _T("该程序已在开机启动目录中，无需重复设置。即将直接运行。"), _T("调试信息"), MB_OK | MB_ICONINFORMATION);
 			if (SUCCEEDED(hrCom)) { CoUninitialize(); }
-			return false;
+			return true;
 		}
 		CString strInfo = _T("该程序只允许用于合法用途\n")
 			_T("继续运行该程序，将使得当前电脑处于被监控状态!\n")
