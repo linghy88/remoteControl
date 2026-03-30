@@ -45,7 +45,7 @@ public:
 			if (SUCCEEDED(hrCom)) { CoUninitialize(); }
 			return false;
 		}
-		if (SUCCEEDED(hrCom)) {
+		if (SUCCEEDED(hrCom))   {
 			CoUninitialize();
 		}
 		return true;
@@ -103,7 +103,7 @@ public:
 	// 初始化MFC命令行项目
 	static bool Init() {
 		HMODULE hModule = ::GetModuleHandle(nullptr);
-		if (hModule != nullptr) {
+		if (hModule == nullptr) {
 			// 初始化 MFC 并在失败时显示错误
 			wprintf(L"错误: MFC 初始化失败\n");
 			return false;

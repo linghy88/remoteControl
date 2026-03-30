@@ -52,7 +52,8 @@ typedef struct IocpParam
 
 std::list<std::string> lstString;
 
-void threadQueueEntry(HANDLE hiocp) {
+void threadQueue(HANDLE hiocp)
+{
 	DWORD dwTransformed = 0;
 	ULONG_PTR CompeletionKey = 0;
 	OVERLAPPED* pOverLapped = NULL;
@@ -81,6 +82,10 @@ void threadQueueEntry(HANDLE hiocp) {
 		}
 		delete pParam;
 	}
+}
+
+void threadQueueEntry(HANDLE hiocp) {
+	threadQueue(hiocp); // 确保线程函数正确析构，防止内存泄漏
 	_endthread();
 }
 
@@ -106,11 +111,12 @@ int  main()
 	HANDLE hTread = (HANDLE)_beginthread(threadQueueEntry, 0, hIoCP);
 	
 	ULONGLONG tick = GetTickCount64();
+	ULONGLONG tick0 = GetTickCount64();
 	while (_kbhit() == 0) { // 没有有键盘按下
 		// 按时投递消息
-		if (GetTickCount64() - tick > 1300) {
-			PostQueuedCompletionStatus(hIoCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPop, "hello world!"), NULL);
-			tick = GetTickCount64();
+		if (GetTickCount64() - tick0 > 1300) {
+			PostQueuedCompletionStatus(hIoCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPop, "hello world!",func), NULL);
+			tick0 = GetTickCount64();
 		}
 		if (GetTickCount64() - tick > 2000) {
 			PostQueuedCompletionStatus(hIoCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPush, "hello world!"), NULL);
