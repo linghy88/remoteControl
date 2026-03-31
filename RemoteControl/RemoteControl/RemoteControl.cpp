@@ -9,6 +9,7 @@
 #include "Command.h"
 #include "Tool.h"
 #include <conio.h>
+#include "EdouyunQueue.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -17,7 +18,7 @@
 CWinApp theApp;
 using namespace std;
 #pragma comment(lib, "shlwapi.lib")
-#pragma comment(lib, "ole32.lib")   
+#pragma comment(lib, "ole32.lib")
 
 /*
 CreateIoCompletionPort(
@@ -104,31 +105,26 @@ int  main()
 {
 	if (!CTool::Init()) return 1;
 	printf("press any key to exit ... \r\n");
-	HANDLE hIoCP = INVALID_HANDLE_VALUE; // Input/Output Compeletion Port	
-	// 创建iocp;由于目前使用的是队列，所以线程参数设置为1；也可以设置为多个线程；
-	// 与epoll不同，epoll通常只使用一个线程来监听所有事件
-	hIoCP = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, NULL, 1);
-	HANDLE hTread = (HANDLE)_beginthread(threadQueueEntry, 0, hIoCP);
-	
-	ULONGLONG tick = GetTickCount64();
+	CEdouyunQueue<std::string> lstStrings;
 	ULONGLONG tick0 = GetTickCount64();
+	ULONGLONG tick = GetTickCount64();
 	while (_kbhit() == 0) { // 没有有键盘按下
 		// 按时投递消息
 		if (GetTickCount64() - tick0 > 1300) {
-			PostQueuedCompletionStatus(hIoCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPop, "hello world!",func), NULL);
+			lstStrings.PushBack("hello world!");
 			tick0 = GetTickCount64();
 		}
 		if (GetTickCount64() - tick > 2000) {
-			PostQueuedCompletionStatus(hIoCP, sizeof(IOCP_PARAM), (ULONG_PTR)new IOCP_PARAM(IocpListPush, "hello world!"), NULL);
+			std::string strData;
+			lstStrings.PopFront(strData);
 			tick = GetTickCount64();
+			printf("pop from queue:%s\r\n", strData.c_str());
 		}
+		Sleep(10);
 	}
-	if (hIoCP == NULL) { // 结束标识
-		PostQueuedCompletionStatus(hIoCP, NULL, NULL, 0); // 唤醒阻塞的IOCP线程
-		WaitForSingleObject(hTread, INFINITE); // 等待线程结束
-	}
-	CloseHandle(hTread);
-	printf("exit done...\r\n");
+	printf("exit done size=%d\r\n",(int)lstStrings.Size());
+	lstStrings.Clear();
+	printf("exit done size=%d\r\n", (int)lstStrings.Size());
 	exit(0);
 	//if (CTool::IsAdmin()) { // 是否为管理员
 	//	if (!CTool::Init()) return 1;
