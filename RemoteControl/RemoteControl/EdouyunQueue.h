@@ -39,16 +39,19 @@ public:
 		if (m_hCompeletionPort != NULL) {
 			m_hTread = (HANDLE)_beginthread(
 				&CEdouyunQueue<T>::threadEntry,
-				0, m_hCompeletionPort);
+				0, this);
 		}
 	}
 	~CEdouyunQueue() {
 		if (m_lock == true)return;
-		HANDLE hTemp = m_hCompeletionPort;
+		
 		PostQueuedCompletionStatus(m_hCompeletionPort, NULL, NULL, 0); // 唤醒阻塞的IOCP线程
 		WaitForSingleObject(m_hTread, INFINITE); // 等待线程结束
-		m_hCompeletionPort = NULL;
-		CloseHandle(hTemp);
+		if (m_hCompeletionPort != NULL) {
+			HANDLE hTemp = m_hCompeletionPort;
+			m_hCompeletionPort = NULL;
+			CloseHandle(hTemp);
+		}
 	}
 	bool PushBack(const T& data) {
 		if (m_lock == true) { // 已经析构了
@@ -176,7 +179,9 @@ private:
 			PPARAM* pParam = (PPARAM*)CompeletionKey;
 			DealParam(pParam);
 		}
-		CloseHandle(m_hCompeletionPort);
+		HANDLE hTemp = m_hCompeletionPort;
+		m_hCompeletionPort = NULL;
+		CloseHandle(hTemp);
 	}
 private:
 	std::list<T> m_lstData;

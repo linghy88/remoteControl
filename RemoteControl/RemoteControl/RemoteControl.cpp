@@ -101,31 +101,37 @@ void func(void* arg) {
 	}
 }
 
-int  main()
-{
-	if (!CTool::Init()) return 1;
-	printf("press any key to exit ... \r\n");
+void test() {
 	CEdouyunQueue<std::string> lstStrings;
 	ULONGLONG tick0 = GetTickCount64();
 	ULONGLONG tick = GetTickCount64();
-	while (_kbhit() == 0) { // 没有有键盘按下
+	ULONGLONG tick_total = GetTickCount64();
+	while (GetTickCount64() - tick_total < 1000) { 
 		// 按时投递消息
-		if (GetTickCount64() - tick0 > 1300) {
+		/*if (GetTickCount64() - tick0 > 13)*/ {
 			lstStrings.PushBack("hello world!");
 			tick0 = GetTickCount64();
 		}
-		if (GetTickCount64() - tick > 2000) {
+		/*if (GetTickCount64() - tick > 20) */{
 			std::string strData;
 			lstStrings.PopFront(strData);
 			tick = GetTickCount64();
 			printf("pop from queue:%s\r\n", strData.c_str());
 		}
-		Sleep(10);
+		//Sleep(10);
 	}
-	printf("exit done size=%d\r\n",(int)lstStrings.Size());
+	printf("exit done size=%d\r\n", (int)lstStrings.Size());
 	lstStrings.Clear();
 	printf("exit done size=%d\r\n", (int)lstStrings.Size());
-	exit(0);
+}
+
+int  main()
+{
+	if (!CTool::Init()) return 1;
+	for (int i = 0; i < 10; i++)
+	{
+		test();
+	}
 	//if (CTool::IsAdmin()) { // 是否为管理员
 	//	if (!CTool::Init()) return 1;
 	//	if (CTool::IsAutoInvoke() == true) { // 开机启动
