@@ -10,6 +10,9 @@
 #include "Tool.h"
 #include <conio.h>
 #include "EdouyunQueue.h"
+#include <MSWSock.h>
+#include <WinSock2.h>
+#include "Server.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -28,110 +31,70 @@ CreateIoCompletionPort(
 	_In_ DWORD NumberOfConcurrentThreads   // 并发线程数
 );
 */
-enum
-{
-	IocpListEmpty,
-	IocpListPush,
-	IocpListPop
+
+struct COverLapped {
+	DWORD m_operator;
+	char m_buffer[4096]{};
+	OVERLAPPED m_overLapped;
+	COverLapped() {
+		m_operator = 0;
+		memset(m_buffer, 0, sizeof(m_buffer));
+		memset(&m_overLapped, 0, sizeof(m_overLapped));
+	}
 };
 
-typedef struct IocpParam
-{
-	int nOperator; // 操作
-	std::string strData; // 数据
-	_beginthread_proc_type cbFunc; // 回调
-	IocpParam(int op, const char* pData, _beginthread_proc_type cb = nullptr) {
-		nOperator = op;
-		strData = pData;
-		cbFunc = cb;
-	}
-	IocpParam() {
-		nOperator = -1;
-		cbFunc = nullptr;
-	}
-}IOCP_PARAM;
+void iocp() {
 
-std::list<std::string> lstString;
-
-void threadQueue(HANDLE hiocp)
-{
-	DWORD dwTransformed = 0;
-	ULONG_PTR CompeletionKey = 0;
-	OVERLAPPED* pOverLapped = NULL;
-	// 无限等待线程事件通知,获取数据状态
-	while (GetQueuedCompletionStatus(hiocp, &dwTransformed, &CompeletionKey, &pOverLapped, INFINITE)) {
-		if (dwTransformed == 0 || CompeletionKey == 0) {
-			printf("thread is perpare to exit!");
-			break;
-		}
-		IOCP_PARAM* pParam = (IOCP_PARAM*)CompeletionKey;
-		if (pParam->nOperator == IocpListPush) {
-			lstString.push_back(pParam->strData);
-		}
-		else if (pParam->nOperator == IocpListPop) {
-			std::string* pStr = NULL;
-			if (lstString.size() > 0) {
-				pStr = new std::string(lstString.front());
-				lstString.pop_front();
-			}
-			if (pParam->cbFunc) {
-				pParam->cbFunc(pStr);
-			}
-		}
-		else if (pParam->nOperator == IocpListEmpty) {
-			lstString.clear();
-		}
-		delete pParam;
-	}
+	Server server;
+	server.ActivateService();
+	getchar();
+	//	// 1.创建套接字
+	//	SOCKET sock = WSASocket(AF_INET, SOCK_STREAM, 0, NULL, 0, WSA_FLAG_OVERLAPPED);
+	//	if (sock == INVALID_SOCKET) {
+	//		CTool::ShowError();
+	//		return;
+	//	}
+	//	// 2.创建完成端口映射
+	//	HANDLE hIocp = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, sock, 4);
+	//	SOCKET client = WSASocket(AF_INET, SOCK_STREAM, 0, NULL, 0, WSA_FLAG_OVERLAPPED);
+	//	// 3.绑定
+	//	CreateIoCompletionPort((HANDLE)sock, hIocp, 0, 0);
+	//	sockaddr_in addr;
+	//	addr.sin_family = PF_INET;
+	//	addr.sin_port = 8888;
+	//	addr.sin_addr.s_addr = inet_addr("0.0.0.0");
+	//	bind(sock, (sockaddr*)&addr, sizeof(addr));
+	//	listen(sock, 5);
+	//
+	//	COverLapped col;
+	//	col.m_operator = 1;// accept:注册操作
+	//	DWORD received = 0; // 接收的数据(长度)
+	//	// 通过成员的地址，GetQueuedCompletionStatus可以获得完整对象的指针（内置的HANDLE起作用）
+	//	// AcceptEx：异步操作accept
+	//	if (!AcceptEx(sock, client, col.m_buffer, 0, sizeof(sockaddr_in) + 16,
+	//		sizeof(sockaddr_in) + 16,&received, &col.m_overLapped)) {
+	//		CTool::ShowError();
+	//	}
+	//
+	//	while (true) {
+	//		LPOVERLAPPED pOverlapped = NULL;
+	//		DWORD transferred = 0;
+	//		ULONGLONG key = 0;
+	//		if (GetQueuedCompletionStatus(hIocp, &transferred, &key, &pOverlapped, INFINITE)) {
+	//			// 获取自定义的COverLapped类的指针，通过成员变量的偏移查找
+	//			COverLapped* pcol = CONTAINING_RECORD(pOverlapped, COverLapped, m_overLapped);
+	//			switch (pcol->m_operator) {
+	//			case 1:
+	//				// TODO:处理accept
+	//				;
+	//			}
+	//		}
+	//	}
 }
-
-void threadQueueEntry(HANDLE hiocp) {
-	threadQueue(hiocp); // 确保线程函数正确析构，防止内存泄漏
-	_endthread();
-}
-
-void func(void* arg) {
-	std::string* pstr = (std::string*)arg;
-	if (pstr != nullptr) {
-		printf("pop from list%s:\r\n", pstr->c_str());
-		delete pstr; // 通过new传进来的
-	}
-	else {
-		printf("list is empty\r\n");
-	}
-}
-
-void test() {
-	CEdouyunQueue<std::string> lstStrings;
-	ULONGLONG tick0 = GetTickCount64();
-	ULONGLONG tick = GetTickCount64();
-	ULONGLONG tick_total = GetTickCount64();
-	while (GetTickCount64() - tick_total < 1000) { 
-		// 按时投递消息
-		/*if (GetTickCount64() - tick0 > 13)*/ {
-			lstStrings.PushBack("hello world!");
-			tick0 = GetTickCount64();
-		}
-		/*if (GetTickCount64() - tick > 20) */{
-			std::string strData;
-			lstStrings.PopFront(strData);
-			tick = GetTickCount64();
-			printf("pop from queue:%s\r\n", strData.c_str());
-		}
-		//Sleep(10);
-	}
-	printf("exit done size=%d\r\n", (int)lstStrings.Size());
-	lstStrings.Clear();
-	printf("exit done size=%d\r\n", (int)lstStrings.Size());
-}
-
 int  main()
 {
 	if (!CTool::Init()) return 1;
-	for (int i = 0; i < 10; i++)
-	{
-		test();
-	}
+	
 	//if (CTool::IsAdmin()) { // 是否为管理员
 	//	if (!CTool::Init()) return 1;
 	//	if (CTool::IsAutoInvoke() == true) { // 开机启动

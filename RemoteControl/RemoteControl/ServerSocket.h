@@ -152,7 +152,7 @@ private:
 
 	BOOL InitScokEnv() {
 		WSADATA data; // 准备存储信息的结构体
-		if (WSAStartup(MAKEWORD(1, 1), &data) != 0) // 初始化WinSock所有信息
+		if (WSAStartup(MAKEWORD(2, 2), &data) != 0) // 初始化WinSock所有信息
 			return FALSE;
 		return TRUE;
 	}
