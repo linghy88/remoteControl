@@ -28,6 +28,7 @@ public:
 		if (isValid()) {
 			return (thiz->*func)();
 		}
+		return -1;
 	}
 	bool isValid() const {
 		if (thiz != nullptr && func != nullptr) {
