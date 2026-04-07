@@ -70,31 +70,38 @@ public:
 		if (m_valid == false) return true;
 		m_valid = false;
 		// WAIT_OBJECT_0:等待成功：线程结束、事件触发等
-		return WaitForSingleObject(m_thread, INFINITE) == WAIT_OBJECT_0;
+		bool ret = WaitForSingleObject(m_thread, INFINITE) == WAIT_OBJECT_0;
 		UpdateWorker();
+		return ret;
 	}
 	// 加载
 	void UpdateWorker(const ThreadWorker& worker = ::ThreadWorker()) {
-		if (!worker.isValid()) {
-			m_worker.store(nullptr);
-			return;
-		}
 		// 旧worker存在：先取出、置空、销毁
 		if (m_worker.load() != nullptr) {
 			ThreadWorker* pWorker = m_worker.load();
 			m_worker.store(nullptr);
 			delete pWorker;
 		}
+		if (m_worker.load() == &worker) return;
+		if (!worker.isValid()) {
+			m_worker.store(nullptr);
+			return;
+		}
 		m_worker.store(new ThreadWorker(worker));
 	}
 	// 是否空闲
 	bool isIdel() {
+		if (m_worker.load() == nullptr) return true; // 空闲
 		return !m_worker.load()->isValid();
 	}
 private:
 	void threadWorker() {
-		::ThreadWorker work = *m_worker.load();
-		while (work.isValid()) {
+		while (m_valid) {
+			if (m_worker.load() == NULL) {
+				Sleep(10);
+				continue;
+			}
+			::ThreadWorker work = *m_worker.load();
 			int ret = work(); // 执行线程函数
 			if (ret != 0) {
 				CString str;
@@ -121,12 +128,14 @@ private:
 class ThreadPool {
 public:
 	ThreadPool(size_t size) {
-		m_pools.resize(size);
+		// 1. 显式创建对象并存入 vector
+		for (size_t i = 0; i < size; i++) {
+			m_pools.push_back(std::make_unique<LingThread>());
+		}
 	}
 	~ThreadPool() {
 		stop();
-		m_pools.resize(0);
-		m_pools.shrink_to_fit();
+		m_pools.clear();
 	}
 	bool Invoke() {
 		bool ret = true;
@@ -167,5 +176,6 @@ public:
 	}
 private:
 	std::mutex m_lock;
-	std::vector<LingThread*> m_pools;
+	//std::vector<LingThread> m_pools;
+	std::vector<std::unique_ptr<LingThread>> m_pools;
 };

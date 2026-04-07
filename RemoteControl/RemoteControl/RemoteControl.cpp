@@ -94,7 +94,8 @@ void iocp() {
 int  main()
 {
 	if (!CTool::Init()) return 1;
-	
+	CServerSocket::getInstance();
+	iocp();
 	//if (CTool::IsAdmin()) { // 是否为管理员
 	//	if (!CTool::Init()) return 1;
 	//	if (CTool::IsAutoInvoke() == true) { // 开机启动

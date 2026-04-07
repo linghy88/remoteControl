@@ -5,11 +5,13 @@
 #include "pch.h"
 #include "framework.h"
 #include <atomic>
+#include "ThreadPool.h"
+#pragma warning(disable:4407)
 
 template <typename T>
 class CEdouyunQueue
 {
-private:
+protected:
 	enum
 	{
 		EQNone,
@@ -42,9 +44,9 @@ public:
 				0, this);
 		}
 	}
-	~CEdouyunQueue() {
+	// 需要定义为虚函数，确保从派生类的析构开始调用，避免派生类析构未调用导致内存泄漏
+	virtual ~CEdouyunQueue() {
 		if (m_lock == true)return;
-		
 		PostQueuedCompletionStatus(m_hCompeletionPort, NULL, NULL, 0); // 唤醒阻塞的IOCP线程
 		WaitForSingleObject(m_hTread, INFINITE); // 等待线程结束
 		if (m_hCompeletionPort != NULL) {
@@ -63,7 +65,7 @@ public:
 		if (ret == false) delete pParam;
 		return ret;
 	}
-	bool PopFront(T& data) {
+	virtual bool PopFront(T& data) {
 		HANDLE hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
 		IocpParam pParam(EQPop, data, hEvent); // 构造参数
 		if (m_lock == true) { // 已经析构了
@@ -71,7 +73,7 @@ public:
 		}
 		bool ret = PostQueuedCompletionStatus(m_hCompeletionPort,
 			sizeof(IocpParam), (ULONG_PTR)&pParam, NULL);
-		if (ret == false) {
+		if (hEvent != NULL && ret == false) {
 			CloseHandle(hEvent);
 			return false;
 		}
@@ -110,13 +112,13 @@ public:
 		if (ret == false) delete pParam;
 		return ret;
 	}
-private:
+protected:
 	static void threadEntry(void* arg) {
 		CEdouyunQueue* thiz = (CEdouyunQueue*)arg;
 		thiz->threadQueue();
 		_endthread();
 	}
-	void DealParam(PPARAM* pParam) {
+	virtual void DealParam(PPARAM* pParam) {
 		switch (pParam->nOperator)
 		{
 		case EQPush:
@@ -183,10 +185,86 @@ private:
 		m_hCompeletionPort = NULL;
 		CloseHandle(hTemp);
 	}
-private:
+protected:
 	std::list<T> m_lstData;
 	HANDLE m_hCompeletionPort;
 	HANDLE m_hTread;
 	std::atomic<bool> m_lock;
 };
 
+template <class T>
+class SendQueue :public CEdouyunQueue<T>, public ThreadBase {
+public:
+	using EDYCALLBACK = int (ThreadBase::*)(T& data);
+	SendQueue(ThreadBase* obj, EDYCALLBACK callback) :CEdouyunQueue<T>(), m_base(obj), m_callback(callback) {
+		m_thread.Start(); // 开启线程
+		m_thread.UpdateWorker(ThreadWorker(this, (FUNCTYPE)&SendQueue<T>::threadTick)); // 注册工作函数
+	}
+	virtual ~SendQueue() {
+		m_base = NULL;
+		m_callback = NULL;
+		m_thread.stop();
+	}
+protected:
+	//virtual bool PopFront(T& data) = delete; // 不能调用出队操作
+	bool PopFront() {
+		typename CEdouyunQueue<T>::IocpParam* Param = new typename CEdouyunQueue<T>::IocpParam(CEdouyunQueue<T>::EQPop, T());
+		if (CEdouyunQueue<T>::m_lock) {
+			delete Param;
+			return false;
+		}
+		bool ret = PostQueuedCompletionStatus(CEdouyunQueue<T>::m_hCompeletionPort, sizeof(typename CEdouyunQueue<T>::PPARAM), (ULONG_PTR)Param, NULL);
+		if (!ret) {
+			delete Param;
+			return false;
+		}
+		return ret;
+	}
+	int threadTick() {
+		if (WaitForSingleObject(CEdouyunQueue<T>::m_hTread, 0) != WAIT_TIMEOUT) return 0;
+		// 有数据push进来，就执行pop
+		if (CEdouyunQueue<T>::m_lstData.size() > 0) {
+			PopFront();
+		}
+		return 0;
+	}
+	// 需要typename:声明PPARAM为类的类型;
+	// CEdouyunQueue<T>::指明从属的类
+	virtual void DealParam(typename CEdouyunQueue<T>::PPARAM* pParam) {
+		switch (pParam->nOperator)
+		{
+		case CEdouyunQueue<T>::EQPush:
+			CEdouyunQueue<T>::m_lstData.push_back(pParam->strData);
+			delete pParam;
+			break;
+		case CEdouyunQueue<T>::EQPop:
+			if (CEdouyunQueue<T>::m_lstData.size() > 0) {
+				pParam->strData = CEdouyunQueue<T>::m_lstData.front();
+				if ((m_base->*m_callback)(pParam->strData) == 0) {
+					CEdouyunQueue<T>::m_lstData.pop_front();
+				}
+			}
+			delete pParam;
+			break;
+		case CEdouyunQueue<T>::EQSize:
+			pParam->nOperator = CEdouyunQueue<T>::m_lstData.size();
+			if (pParam->hEvent != NULL) {
+				SetEvent(pParam->hEvent);
+			}
+			break;
+		case CEdouyunQueue<T>::EQClear:
+			CEdouyunQueue<T>::m_lstData.clear();
+			delete pParam;
+			break;
+		default:
+			OutputDebugStringA("未知操作!\r\n");
+			break;
+		}
+	}
+protected:
+	ThreadBase* m_base;
+	EDYCALLBACK m_callback;
+	LingThread m_thread;
+};
+
+using SENDCALLBACK = SendQueue<std::vector<char>>::EDYCALLBACK;

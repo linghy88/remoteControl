@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Server.h"
+#include "Tool.h"
 #pragma warning(disable:4407)
 
 AcceptOverlapped::AcceptOverlapped() {
@@ -11,7 +12,7 @@ AcceptOverlapped::AcceptOverlapped() {
 }
 int AcceptOverlapped::AcceptWorker() {
 	INT lLength = 0, rLength = 0;
-	if (*(LPDWORD)*m_client.get() > 0) {
+	if (*(LPDWORD)*m_client > 0) {
 		GetAcceptExSockaddrs(*m_client, 0, sizeof(sockaddr_in) + 16, sizeof(sockaddr_in) + 16,
 			(sockaddr**)&m_client->GetLocalAddr(), &lLength,
 			(sockaddr**)&m_client->GetRemoteAddr(), &rLength);
@@ -84,13 +85,27 @@ bool Server::ActivateService() {
 		m_hIocp = INVALID_HANDLE_VALUE;
 		return false;
 	}
+	// 绑定服务端套接字到IOCP
 	CreateIoCompletionPort((HANDLE)m_sock, m_hIocp, (ULONG_PTR)this, 0);
-	m_pool.Invoke(); // 初始化线程
+	m_pool.Invoke(); // 初始化线程池
 	m_pool.DispatchWorker(ThreadWorker((ThreadBase*)this, (FUNCTYPE)&Server::threadIocp));
 	if (NewAccept()) {
 		return true;
 	}
 	return false;
+}
+
+Server::~Server()
+{
+	for (auto it : m_client) {
+		it.second.reset();
+	}
+	m_client.clear();
+	// 传输字节0，Key为0，Overlapped为NULL
+	if (m_hIocp != INVALID_HANDLE_VALUE) {
+		PostQueuedCompletionStatus(m_hIocp, 0, 0, NULL);
+	}
+	m_pool.stop();
 }
 
 bool Server::NewAccept()
@@ -99,7 +114,7 @@ bool Server::NewAccept()
 	pClient->SetOverlapped(pClient);
 	m_client.insert(std::pair<SOCKET, PCLIENT>(static_cast<SOCKET>(*pClient), pClient));
 	// 异步发送连接请求
-	BOOL ret = AcceptEx(m_sock, *pClient, *pClient, 0, sizeof(sockaddr_in) + 16, sizeof(sockaddr_in) + 16, *pClient, *pClient);
+	BOOL ret = AcceptEx(m_sock, (SOCKET)*pClient, (PVOID)*pClient, 0, sizeof(sockaddr_in) + 16, sizeof(sockaddr_in) + 16, *pClient, *pClient);
 
 	if (ret == FALSE) {
 		return false;
@@ -119,7 +134,7 @@ int Server::threadIocp() {
 			case EAccept:
 			{
 				AcceptOverlapped* pOverL = (AcceptOverlapped*)pOLP;
-				m_pool.DispatchWorker(pOverL->m_worker);
+				m_pool.DispatchWorker(pOverL->m_worker); 
 				break;
 			}
 			case ESend:
@@ -147,7 +162,13 @@ int Server::threadIocp() {
 		}
 
 	}
-	return 0;
+	return -1;
+}
+
+void Client::SetOverlapped(PCLIENT& ptr) {
+	m_acceptOLP->m_client = ptr.get();
+	m_recvOLP->m_client = ptr.get();
+	m_sendOLP->m_client = ptr.get();
 }
 
 int Client::Recv() {
@@ -155,5 +176,28 @@ int Client::Recv() {
 	if (ret <= 0) 	return -1;
 	// TODO:数据解析
 	m_used += (size_t)ret;
+	return 0;
+}
+
+int Client::Send(void* pData, size_t nsize)
+{
+	std::vector<char> data;
+	memcpy(data.data(), pData, nsize);
+	if (m_sendVec.PushBack(data)) {
+		return 0;
+	}
+	return -1;
+}
+
+// 作为SendQueue的回调函数
+int Client::SendData(std::vector<char>& data)
+{
+	if (m_sendVec.Size() > 0) {
+		int ret = WSASend(m_sock, SendWsaBuf(), 1, &m_received, m_flag, &m_sendOLP->m_overlapped, NULL);
+		if (ret != 0 && (WSAGetLastError() != WSA_IO_PENDING)) {
+			CTool::ShowError();
+			return -1;
+		}
+	}
 	return 0;
 }
