@@ -12,7 +12,13 @@ using FUNCTYPE = int (ThreadBase::*)(); // 定义了线程池可执行的任务函数规范,必须
 class ThreadWorker {
 public:
 	ThreadWorker() :thiz(nullptr), func(nullptr) {}
-	ThreadWorker(ThreadBase* obj, FUNCTYPE f) :thiz(obj), func(f) {}
+
+	// 多继承进行转换的时候,会携带每个基类的信息
+	// 即AcceptOverlapped转换为ThreadBase会携带另一个基类;OverLapped,导致地址发生偏移
+	// 使用void可以避免发生地址偏移
+	//ThreadWorker(ThreadBase* obj, FUNCTYPE f) :thiz(obj), func(f) {}
+	ThreadWorker(void* obj, FUNCTYPE f) :thiz((ThreadBase*)obj), func(f) {}
+
 	ThreadWorker(const ThreadWorker& obj) {
 		thiz = obj.thiz;
 		func = obj.func;
@@ -28,7 +34,7 @@ public:
 		if (isValid()) {
 			return (thiz->*func)();
 		}
-		return -1;
+		return 0;
 	}
 	bool isValid() const {
 		if (thiz != nullptr && func != nullptr) {
@@ -36,7 +42,6 @@ public:
 		}
 		return false;
 	}
-
 private:
 	ThreadBase* thiz;
 	FUNCTYPE func;
@@ -91,25 +96,33 @@ public:
 	}
 	// 是否空闲
 	bool isIdel() {
-		if (m_worker.load() == nullptr) return true; // 空闲
-		return !m_worker.load()->isValid();
+		//if (m_worker.load() == nullptr) return true; // 空闲
+		return m_worker.load() == nullptr;
 	}
 private:
 	void threadWorker() {
 		while (m_valid) {
 			if (m_worker.load() == NULL) {
-				Sleep(10);
+				Sleep(1);
 				continue;
 			}
 			::ThreadWorker work = *m_worker.load();
-			int ret = work(); // 执行线程函数
-			if (ret != 0) {
-				CString str;
-				str.Format(_T("thread found warning code:%d\r\n"), ret);
-				OutputDebugString(str);
+			if (work.isValid()) {
+				int ret = work(); // 执行线程函数
+				if (ret != 0) {
+					CString str;
+					str.Format(_T("thread found warning code:%d\r\n"), ret);
+					OutputDebugString(str);
+				}					
 			}
-			else if (ret < 0) { // 失败
-				m_worker.store(nullptr); // 存个临时的
+			else {
+				Sleep(1);
+			}
+			// 无论成功还是失败，执行完一次任务就必须清空！
+			// 只有清空了，下一次循环才会进入 Sleep(1) 等待新的 IOCP 通知
+			ThreadWorker* pOld = m_worker.exchange(nullptr);
+			if (pOld != nullptr) {
+				delete pOld; // 释放 UpdateWorker 时 new 出来的内存，防止内存泄漏
 			}
 		}
 	}
@@ -134,7 +147,7 @@ public:
 		}
 	}
 	~ThreadPool() {
-		stop();
+		Stop();
 		m_pools.clear();
 	}
 	bool Invoke() {
@@ -146,11 +159,11 @@ public:
 			}
 		}
 		if (ret == false) { // 只要有一个初始化失败，就全部停止
-			stop();
+			Stop();
 		}
 		return ret;
 	}
-	void stop() {
+	void Stop() {
 		for (size_t i = 0; i < m_pools.size(); i++) {
 			m_pools[i]->stop();
 		}

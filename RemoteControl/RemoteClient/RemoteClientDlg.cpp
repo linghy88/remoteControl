@@ -169,7 +169,6 @@ void CRemoteClientDlg::OnBnClickedBtntestconn()
 // 获取磁盘分区信息
 void CRemoteClientDlg::OnBnClickedBtnFileinfo()
 {
-
 	bool ret = CClientController::getInstance().SendCommandPack(GetSafeHwnd(), 1);
 	if (!ret) {
 		AfxMessageBox("发送命令包失败");
@@ -210,7 +209,6 @@ void CRemoteClientDlg::LoadFileInfo()
 		return;
 	DeleteAllChildren(hTreeSelect); // 在每次双击之前，先清空当前子文件，避免无限添加文件
 	m_list.DeleteAllItems();
-	TRACE("hTreeSelect = %08x\r\n", hTreeSelect);
 	bool ret = controller.SendCommandPack(GetSafeHwnd(), 2, false, (BYTE*)(LPCTSTR)strPath,
 		strPath.GetLength(), (LPARAM)hTreeSelect);
 	if (!ret) {
@@ -229,8 +227,6 @@ void CRemoteClientDlg::LoadCurrentFileInfo()
 		strPath.GetLength());
 }
 
-
-
 void CRemoteClientDlg::OnNMDblclkTreeDir(NMHDR* pNMHDR, LRESULT* pResult)
 {
 	*pResult = 0;
@@ -243,8 +239,8 @@ void CRemoteClientDlg::InitUiData()
 	SetIcon(m_hIcon, TRUE);			// 设置大图标
 	SetIcon(m_hIcon, FALSE);		// 设置小图标
 
-	//m_serv_address = 0x7F000001; //127.0.0.1
-	m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
+	m_serv_address = 0x7F000001; //127.0.0.1
+	//m_serv_address = 0xC0A8F483; // 192.168.244.131(虚拟机)
 	m_port = "8889";
 	CClientController& Controller = CClientController::getInstance();
 	Controller.UpdateAddress(m_serv_address, atoi(m_port));

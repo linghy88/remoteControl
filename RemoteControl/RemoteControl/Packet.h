@@ -97,7 +97,7 @@ public:
 			sSum += pData[i] & 0xFF;
 		}
 	}
-
+	// °ü³¤¶È
 	size_t size() {
 		return nLength + 6;
 	}

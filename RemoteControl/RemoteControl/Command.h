@@ -21,12 +21,24 @@ public:
 	// 回调函数
 	// 外部调用RunCommand时，会传入this，void*接收;
 	// lstPackets：回传需要发送的数据包
-	// inPack：网络层处理好的CPacket
-	static void RunCommand(void* arg, int status,
+	/* inPack：网络层处理好的CPacket*/
+	/*static void RunCommand(void* arg, int status,
 		std::list<CPacket>& lstPackets, CPacket& inPack) {
 		CCommand* thiz = (CCommand*)arg;
 		if (status > 0) {
 			int ret = thiz->ExcuteCmd(status, lstPackets, inPack);
+
+			if (ret != 0)
+				TRACE("执行命令失败,cmd=%d errno=%d\r\n", status, ret);
+		}
+		else {
+			MessageBox(NULL, _T("接入用户失败,自动尝试！"), _T("错误"),
+				MB_OK | MB_ICONERROR);
+		}
+	}*/
+	void RunCommand(int status,std::list<CPacket>& lstPackets, CPacket& inPack) {
+		if (status > 0) {
+			int ret = ExcuteCmd(status, lstPackets, inPack);
 
 			if (ret != 0)
 				TRACE("执行命令失败,cmd=%d errno=%d\r\n", status, ret);

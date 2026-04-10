@@ -230,7 +230,7 @@ public:
 		}
 		if (connect(m_clnt, (sockaddr*)&serv_adr, sizeof(serv_adr)) != 0) {
 			TRACE("连接失败，%d %s\r\n", WSAGetLastError(), GetErrorInfo(WSAGetLastError()).c_str());
-			//AfxMessageBox("连接失败");
+			AfxMessageBox("连接失败");
 			return false;
 		}
 		return true;

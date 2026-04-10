@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "ClientController.h"
 
-
 // 定义
 std::map<UINT, CClientController::MSGFUNC> CClientController::m_mapFunc;
 
@@ -35,7 +34,6 @@ int CClientController::Invoke(CWnd* m_pMainWnd)
 	return (int)m_remoteDlg.DoModal();
 }
 
-// plstPack用于获取应答的Packet，比如获取文件就需要来自服务端的文件数据，而鼠标这些就不需要
 bool CClientController::SendCommandPack(HWND hWnd, int nCmd, bool isAutoClose,
 	BYTE* pData, size_t nLength, LPARAM lParam) {
 	CClientSocket& pClient = CClientSocket::getInstance();
@@ -132,7 +130,7 @@ void CClientController::threadWatchData() {
 				TRACE("获取图片失败!\r\n");
 			}
 		}
-		Sleep(10);
+		//Sleep(10);
 	}
 }
 
