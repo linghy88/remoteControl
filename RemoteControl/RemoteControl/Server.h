@@ -67,7 +67,7 @@ public:
 		m_buf.resize(1024);
 		memset(&m_laddr, 0, sizeof(m_laddr));
 		memset(&m_raddr, 0, sizeof(m_raddr));
-		m_ioCount = 1;
+		m_ioCount = 1;		
 	}
 	~Client();
 	// 将外部PCLEINT以及携带的参数传递到Client内部
@@ -101,7 +101,7 @@ public:
 	int PrepareSend();
 	void TriggerNextSend();
 	int DealComman();
-	void AddIO() { m_ioCount++; }
+	void AddIO() { ++m_ioCount; }
 	void ReleaseIO();  // 只用当引用计数减为0，没有异步调用，才delete共享指针的占有
 	void SafeClose(); // 关闭套接字，调用ReleaseIO，安全删除map里面的Client
 	std::atomic<int> m_ioCount;
@@ -121,7 +121,7 @@ private:
 	DataQueue<CPacket> m_recvPack; // 接收到的Pack
 	//std::list<CPacket> m_sendPack; // 待发送的Pack
 	//std::list<CPacket> m_recvPack; // 接收到的Pack
-	std::atomic<bool> m_isSending;
+	std::atomic<bool> m_isSending;	
 };
 
 class Server : public ThreadBase
@@ -155,6 +155,6 @@ private:
 	std::map<Client*, std::shared_ptr<Client>> m_client;
 	//CEdouyunQueue<PCLIENT> m_lstClient; // 模板类队列，存放客户端
 	size_t m_used; // 缓冲区大小
-	std::mutex mtx;
+	std::mutex m_mtx;
 };
 

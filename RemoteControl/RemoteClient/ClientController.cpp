@@ -130,7 +130,7 @@ void CClientController::threadWatchData() {
 				TRACE("ªÒ»°Õº∆¨ ß∞‹!\r\n");
 			}
 		}
-		//Sleep(10);
+		Sleep(10);
 	}
 }
 

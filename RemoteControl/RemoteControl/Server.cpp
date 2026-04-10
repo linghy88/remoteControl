@@ -1,7 +1,8 @@
-#include "pch.h"
+ï»¿#include "pch.h"
 #include "Server.h"
 #include "Tool.h"
 #pragma warning(disable:4407)
+static long conCount = 0;
 
 bool Server::ActivateService() {
 	WSADATA WSAData;
@@ -25,9 +26,9 @@ bool Server::ActivateService() {
 		m_hIocp = INVALID_HANDLE_VALUE;
 		return false;
 	}
-	// °ó¶¨·şÎñ¶ËÌ×½Ó×Öµ½IOCP
+	// ç»‘å®šæœåŠ¡ç«¯å¥—æ¥å­—åˆ°IOCP
 	CreateIoCompletionPort((HANDLE)m_sock, m_hIocp, (ULONG_PTR)this, 0);
-	m_pool.Invoke(); // ³õÊ¼»¯Ïß³Ì³Ø
+	m_pool.Invoke(); // åˆå§‹åŒ–çº¿ç¨‹æ± 
 	m_pool.DispatchWorker(ThreadWorker((ThreadBase*)this, (FUNCTYPE)&Server::threadIocp));
 	if (NewAccept()) {
 		return true;
@@ -54,9 +55,9 @@ int AcceptOverlapped::AcceptWorker() {
 		memcpy(&m_client->GetLocalAddr(), plocal, sizeof(sockaddr_in));
 		memcpy(&m_client->GetRemoteAddr(), premote, sizeof(sockaddr_in));
 
-		m_server->BindSocket((SOCKET)*m_client); // ½«¿Í»§¶ËÌ×½Ó×Ö°ó¶¨µ½·şÎñ¶Ë,ÕâÑù²ÅÄÜ½ÓÊÕµ½recvĞÅÏ¢
-		// Ö»ÊÇÓÃÀ´Òì²½ÏûÏ¢Í¶µİ£¬²¢Ã»½øĞĞÕæÕıµÄ½ÓÊÕ
-		// Ê¹ÓÃµÄÊÇRecvOLP,ÔÚiocp½âÎöÖĞ,»áÍ¨¹ıOVERLAPPED½âÎö³ö²Ù×÷:ERecv
+		m_server->BindSocket((SOCKET)*m_client); // å°†å®¢æˆ·ç«¯å¥—æ¥å­—ç»‘å®šåˆ°æœåŠ¡ç«¯,è¿™æ ·æ‰èƒ½æ¥æ”¶åˆ°recvä¿¡æ¯
+		// åªæ˜¯ç”¨æ¥å¼‚æ­¥æ¶ˆæ¯æŠ•é€’ï¼Œå¹¶æ²¡è¿›è¡ŒçœŸæ­£çš„æ¥æ”¶
+		// ä½¿ç”¨çš„æ˜¯RecvOLP,åœ¨iocpè§£æä¸­,ä¼šé€šè¿‡OVERLAPPEDè§£æå‡ºæ“ä½œ:ERecv
 		m_client->AddIO();
 		int ret = WSARecv((SOCKET)*m_client, m_client->RecvWsaBuf(), 1, (LPDWORD)*m_client, &m_client->GetFlag(), m_client->RecvOLP(), NULL);
 		CTool::dump((BYTE*)m_client->RecvWsaBuf()->buf, m_client->RecvWsaBuf()->len);
@@ -65,11 +66,11 @@ int AcceptOverlapped::AcceptWorker() {
 			m_client->SafeClose();
 			TRACE("ret = %d,error:%s\r\n", ret, GetLastError());
 		}
-		// Ïò¶ÓÁĞÍ¶µİÒ»¸öÒì²½accept
+		// å‘é˜Ÿåˆ—æŠ•é€’ä¸€ä¸ªå¼‚æ­¥accept
 		if (m_server->NewAccept() == FALSE) {
 			return -2;
 		}
-		m_client->ReleaseIO(); // ÏûºÄAcceptExµÄIO
+		m_client->ReleaseIO(); // æ¶ˆè€—AcceptExçš„IO
 	}
 	return 0;
 }
@@ -100,7 +101,7 @@ RecvOverlapped::RecvOverlapped() {
 
 int RecvOverlapped::RecvWorker() {
 	m_client->PrepareSend();
-	m_client->ReleaseIO(); // ÏûºÄ±¾´Î WSARecv ´¥·¢µÄ¼ÆÊı
+	m_client->ReleaseIO(); // æ¶ˆè€—æœ¬æ¬¡ WSARecv è§¦å‘çš„è®¡æ•°
 	return 0;
 }
 
@@ -133,7 +134,7 @@ int Client::DealComman()
 	if (m_sock == -1) return -1;
 	char* buf = new char[BUF_SIZE];
 	memset(buf, 0, BUF_SIZE);
-	size_t index = 0; // ¼ÇÂ¼»º³åÇøÊı¾İ³¤¶È
+	size_t index = 0; // è®°å½•ç¼“å†²åŒºæ•°æ®é•¿åº¦
 	while (true) {
 		int readlen = 0;
 		if ((readlen = recv(m_sock, buf + index, static_cast<int>(BUF_SIZE - index), 0)) <= 0) {
@@ -142,12 +143,12 @@ int Client::DealComman()
 		}
 		index += readlen;
 		readlen = (int)index;
-		CPacket pack = CPacket((BYTE*)buf, readlen); // readlen = ½â°üÊ¹ÓÃµÄ³¤¶È
-		// ½âÎö³É¹¦
-		if (readlen > 0) {			
+		CPacket pack = CPacket((BYTE*)buf, readlen); // readlen = è§£åŒ…ä½¿ç”¨çš„é•¿åº¦
+		// è§£ææˆåŠŸ
+		if (readlen > 0) {
 			m_recvPack.PushBack(pack);
-			// mommoveÏà±ÈÓÚmemcpy¿ÉÒÔ°²È«´¦ÀíÖØµşÇøÓò
-			// ½«Ã»ÓĞÊ¹ÓÃµÄ¿Õ¼äÒÆ¶¯µ½bufÇ°¶Ë£¬¼´Çå³ıÊ¹ÓÃµÄ¿Õ¼ä
+			// mommoveç›¸æ¯”äºmemcpyå¯ä»¥å®‰å…¨å¤„ç†é‡å åŒºåŸŸ
+			// å°†æ²¡æœ‰ä½¿ç”¨çš„ç©ºé—´ç§»åŠ¨åˆ°bufå‰ç«¯ï¼Œå³æ¸…é™¤ä½¿ç”¨çš„ç©ºé—´
 			if (index - readlen >= 0) {
 				memmove(buf, buf + readlen, index - readlen);
 			}
@@ -155,7 +156,7 @@ int Client::DealComman()
 			delete[] buf;
 			return pack.sCmd;
 		}
-		// ³¬³ö»º³åÇø
+		// è¶…å‡ºç¼“å†²åŒº
 		if (index >= BUF_SIZE) {
 			delete[] buf;
 			return -1;
@@ -163,20 +164,22 @@ int Client::DealComman()
 	}
 }
 
+static int count = 0;
 void Client::SafeClose()
 {
 	SOCKET oldSock = m_sock;
 	if (oldSock != INVALID_SOCKET) {
 		m_sock = INVALID_SOCKET;
-		closesocket(m_sock);
+		closesocket(oldSock);
 		ReleaseIO();
+		TRACE("æ–­å¼€è¿æ¥æ¬¡æ•°:%d\r\n", ++count);
 	}
 }
 
 void Client::ReleaseIO()
 {
 	m_ioCount--;
-	// µ±ËùÓĞ¹ÒÆğµÄ WSASend/WSARecv ¶¼·µ»Ø£¬ÇÒÁ¬½ÓÒÑ¹Ø±ÕÊ±£¬×Ô¶¯¹Ø±Õ£¡
+	// å½“æ‰€æœ‰æŒ‚èµ·çš„ WSASend/WSARecv éƒ½è¿”å›ï¼Œä¸”è¿æ¥å·²å…³é—­æ—¶ï¼Œè‡ªåŠ¨å…³é—­ï¼
 	if (m_ioCount == 0) {
 		if (m_recvOLP->m_server) {
 			m_recvOLP->m_server->RemoveClient(this);
@@ -186,36 +189,36 @@ void Client::ReleaseIO()
 
 int Client::PrepareSend()
 {
-	int cmd = DealComman(); // ´¦ÀíÊı¾İ
+	int cmd = DealComman(); // å¤„ç†æ•°æ®
 	static size_t count = 0;
 	if (cmd > 0) {
-		TRACE("·şÎñ¶ËÊÕµ½:cmd = %d\r\n", cmd);
+		TRACE("æœåŠ¡ç«¯æ”¶åˆ°:cmd = %d\r\n", cmd);
 		std::list<CPacket> lstPackets;
 		CCommand runCmd;
 		CPacket pack;
 		m_recvPack.PopFront(pack);
 		runCmd.RunCommand(cmd, lstPackets, pack);
-		// ½«Òª·¢ËÍµÄ°ü¼ÓÈë·¢ËÍ¶ÓÁĞ
+		// å°†è¦å‘é€çš„åŒ…åŠ å…¥å‘é€é˜Ÿåˆ—
 		count += lstPackets.size();
-		TRACE("´ı·¢ËÍ°ü´óĞ¡:%d\r\n", count);
+		TRACE("å¾…å‘é€åŒ…å¤§å°:%d\r\n", count);
 		for (auto& it : lstPackets) {
 			m_sendPack.PushBack(it);
 		}
 		if (m_isSending.exchange(true) == false) {
 			TriggerNextSend();
 		}
-		AddIO(); // ¼ÓÉÏIO¼ÆÊı
-		// ÖØĞÂ¹ÒÉÏ½ÓÊÕµÄÁåîõ (Àà epoll »úÖÆ)
+		AddIO(); // åŠ ä¸ŠIOè®¡æ•°
+		// é‡æ–°æŒ‚ä¸Šæ¥æ”¶çš„é“ƒé“› (ç±» epoll æœºåˆ¶)
 		int ret = WSARecv(m_sock, &m_recvOLP->m_wsaBuf, 1, NULL, &m_flag, &m_recvOLP->m_overlapped, NULL);
 		if (ret == SOCKET_ERROR && WSAGetLastError() != WSA_IO_PENDING) {
-			ReleaseIO(); // Ê§°Ü³·Ïú
+			ReleaseIO(); // å¤±è´¥æ’¤é”€
 			SafeClose();
 		}
 	}
 	else {
 		SafeClose();
-		TRACE("ÃüÁî½âÎöÊ§°Ü\r\n");
-		return -1;		
+		//TRACE("å‘½ä»¤è§£æå¤±è´¥\r\n");
+		return -1;
 	}
 	return 0;
 }
@@ -230,32 +233,49 @@ void Client::TriggerNextSend()
 
 		m_sendOLP->m_buf.resize(rawSize);
 		memcpy(m_sendOLP->m_buf.data(), pRawData, rawSize);
-		//TRACE("·şÎñ¶Ë·¢ËÍÊı¾İ³¤¶È£º%d\r\n", rawSize);
+		//TRACE("æœåŠ¡ç«¯å‘é€æ•°æ®é•¿åº¦ï¼š%d\r\n", rawSize);
 		m_sendOLP->m_wsaBuf.buf = m_sendOLP->m_buf.data();
 		m_sendOLP->m_wsaBuf.len = (ULONG)rawSize;
 		DWORD byteSent = 0;
-		AddIO(); // IO¼ÆÊı
-		int ret = WSASend(m_sock, &m_sendOLP->m_wsaBuf, 1, &byteSent, m_flag, &m_sendOLP->m_overlapped, NULL);
-		count++;
-		TRACE("ÒÑ¾­·¢ËÍ°ü´óĞ¡£º count=%d\r\n", count);
-		if (ret == SOCKET_ERROR && GetLastError() != WSA_IO_PENDING) {
-			m_isSending.store(false);
-			CTool::ShowError();
-			TRACE("¹Ø±ÕÌ×½Ó×Ö\r\n");
-			ReleaseIO(); // ³·Ïú
-			SafeClose();
+		AddIO(); // IOè®¡æ•°
+		// æ ¸å¿ƒé˜²åŒºï¼šåŠ å…¥é‡è¯•å¾ªç¯ï¼Œæ‰“æ­»ä¸é€€ï¼
+		while (true) {
+			int ret = WSASend(m_sock, &m_sendOLP->m_wsaBuf, 1, &byteSent, m_flag, &m_sendOLP->m_overlapped, NULL);
+			if (ret == SOCKET_ERROR) {
+				int err = WSAGetLastError();
+				// ç¼“å†²åŒºæ»¡äº†ï¼Œç­‰5æ¯«ç§’è®©ç½‘å¡å‘ä¸€å‘ï¼Œç„¶åé‡è¯•ï¼ç»ä¸èƒ½è·³åˆ° SafeCloseï¼
+				if (err == WSAENOBUFS || err == WSAEWOULDBLOCK) {
+					Sleep(5);
+					continue;
+				}
+				else if (err != WSA_IO_PENDING) {
+					m_isSending.store(false);
+					CTool::ShowError();
+					ReleaseIO();
+					SafeClose(); // åªæœ‰é‡åˆ°çœŸæ­£çš„æ–­ç½‘ç­‰è‡´å‘½é”™è¯¯ï¼Œæ‰åˆ‡æ–­
+					return;
+				}
+			}
+			break; // æŠ•é€’æˆåŠŸï¼Œè·³å‡ºé‡è¯•å¾ªç¯
 		}
 	}
 	else {
-		// ÎŞ·¢ËÍÊı¾İ
-		m_isSending.store(false);		
+		// æ— å‘é€æ•°æ®
+		m_isSending.store(false);
 		if (m_sendPack.Size() > 0) {
 			if (m_isSending.exchange(true) == false) {
 				TriggerNextSend();
 			}
 		}
-		TRACE("¹Ø±ÕÌ×½Ó×Ö\r\n");
-		SafeClose();
+		else {
+			/*	if (m_sock != INVALID_SOCKET) {
+					shutdown(m_sock, SD_SEND);
+				}*/
+			TRACE("å…³é—­å¥—æ¥å­—\r\n");
+			SafeClose();
+		}
+		/*TRACE("å…³é—­å¥—æ¥å­—\r\n");
+		SafeClose();*/
 	}
 }
 
@@ -267,7 +287,7 @@ Server::~Server()
 		it.second.reset();
 	}
 	m_client.clear();
-	// ´«Êä×Ö½Ú0£¬KeyÎª0£¬OverlappedÎªNULL
+	// ä¼ è¾“å­—èŠ‚0ï¼ŒKeyä¸º0ï¼ŒOverlappedä¸ºNULL
 	if (m_hIocp != INVALID_HANDLE_VALUE) {
 		PostQueuedCompletionStatus(m_hIocp, 0, 0, NULL);
 	}
@@ -276,23 +296,35 @@ Server::~Server()
 
 bool Server::NewAccept()
 {
-	PCLIENT pClient(new Client());
-	pClient->SetOverlapped(pClient);
-	{
-		std::lock_guard<std::mutex> lock(mtx);
-		m_client.insert({ pClient.get(), pClient});
+	// æ ¸å¿ƒä¿®å¤ï¼šæ­»ç¼ çƒ‚æ‰“çš„ Accept å¾ªç¯ï¼Œç»ä¸è®©æœåŠ¡å™¨å˜æˆè‹å­
+	while (true) {
+		PCLIENT pClient(new Client());
+		if ((SOCKET)*pClient == INVALID_SOCKET) {
+			Sleep(100); // æ“ä½œç³»ç»Ÿå¥—æ¥å­—èµ„æºè€—å°½ï¼Œä¼‘æ¯ä¸€ä¸‹ç»§ç»­
+			continue;
+		}
+
+		pClient->SetOverlapped(pClient);
+		{
+			std::lock_guard<std::mutex> lock(m_mtx);
+			m_client.insert({ pClient.get(), pClient });
+		}
+
+		pClient->AddIO();
+		BOOL ret = AcceptEx(m_sock, (SOCKET)*pClient, (PVOID)*pClient, 0,
+			sizeof(sockaddr_in) + 16, sizeof(sockaddr_in) + 16, *pClient, *pClient);
+
+		if (!ret && WSAGetLastError() != WSA_IO_PENDING) {
+			pClient->ReleaseIO(); // å¤±è´¥æ’¤é”€
+			pClient->SafeClose();
+			Sleep(10); // é‡åˆ°æ„å¤–çš„è¿æ¥é‡ç½®ï¼Œä¼‘æ¯ 10 æ¯«ç§’ï¼Œç›´æ¥è¿›è¡Œä¸‹ä¸€æ¬¡æŒ‚è½½ï¼
+			continue;
+		}
+
+		// æˆåŠŸæŠ•é€’ï¼Œè·³å‡ºå¾ªç¯
+		TRACE("è¿æ¥ä¸ªæ•°:%d\r\n", ++conCount);
+		return true;
 	}
-	pClient->AddIO();
-	// Òì²½·¢ËÍÁ¬½ÓÇëÇó
-	BOOL ret = AcceptEx(m_sock, (SOCKET)*pClient, (PVOID)*pClient, 0, sizeof(sockaddr_in) + 16, sizeof(sockaddr_in) + 16, *pClient, *pClient);
-	TRACE("%d\r\n", GetLastError());
-	if (!ret && WSAGetLastError() != WSA_IO_PENDING) {
-		pClient->ReleaseIO(); // Ê§°Ü³·Ïú
-		pClient->SafeClose();
-		m_hIocp = INVALID_HANDLE_VALUE;
-		return false;
-	}
-	return true;
 }
 
 void Server::BindSocket(SOCKET s)
@@ -306,9 +338,9 @@ int Server::threadIocp() {
 		ULONG_PTR completionKey = 0;
 		OVERLAPPED* lpOverlapped = NULL;
 		BOOL bRet = GetQueuedCompletionStatus(m_hIocp, &transferred, &completionKey, &lpOverlapped, INFINITE);
-		// 1. Ê¶±ğÍË³öĞÅºÅ£¨ÔÚ Server Îö¹¹º¯ÊıÖĞÍ¶µİµÄ (0, 0, NULL)£©
+		// 1. è¯†åˆ«é€€å‡ºä¿¡å·ï¼ˆåœ¨ Server ææ„å‡½æ•°ä¸­æŠ•é€’çš„ (0, 0, NULL)ï¼‰
 		if (completionKey == 0 && lpOverlapped == NULL) {
-			break; // ÍË³öËÀÑ­»·£¬½áÊøÕâ¸ö×Ü¹ÜÈÎÎñ
+			break; // é€€å‡ºæ­»å¾ªç¯ï¼Œç»“æŸè¿™ä¸ªæ€»ç®¡ä»»åŠ¡
 		}
 
 		if (completionKey != NULL) {
@@ -348,7 +380,7 @@ int Server::threadIocp() {
 
 void Server::RemoveClient(Client* pclient)
 {
-	std::lock_guard<std::mutex> lock(mtx);
+	std::lock_guard<std::mutex> lock(m_mtx);
 	m_client.erase(pclient);
 }
 

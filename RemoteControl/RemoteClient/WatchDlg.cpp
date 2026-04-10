@@ -71,43 +71,8 @@ CPoint CWatchDlg::UserPoint2ServerPoint(CPoint& point, bool isGlobalPoint)
 BOOL CWatchDlg::OnInitDialog()
 {
 	CDialog::OnInitDialog();
-
-	//SetTimer(0, 10, NULL); // 10ms发送一个WM_TIMER消息，取数据
-	/*m_ObjHeight = -1;
-	m_ObjWidth = -1;
-	m_hasData = false;*/
 	return TRUE;  // return TRUE unless you set the focus to a control
 	// 异常: OCX 属性页应返回 FALSE
-}
-
-void CWatchDlg::OnTimer(UINT_PTR nIDEvent)
-{
-	if (nIDEvent == 0) {
-		// 获取启动该对话框的主窗口（CRemoteClientDlg）的指针
-		CClientController* pParent = (CClientController*)GetParent();
-		if (isHasData() == true) {
-			CRect rect;
-			m_picture.GetWindowRect(rect);
-			HDC hdc = m_picture.GetDC()->GetSafeHdc();
-			// 【关键修复 1】：设置高质量的平滑缩放模式
-			SetStretchBltMode(hdc, HALFTONE);
-			// 【关键修复 2】：配合 HALFTONE 使用，防止画刷起点错位导致的花屏
-			SetBrushOrgEx(hdc, 0, 0, NULL);
-			// 将数据拷贝到image
-			/*pParent->FlushImage(image);*/
-			m_image.StretchBlt(hdc, 0, 0, rect.Width(), rect.Height(), SRCCOPY);
-			// 获取图像长宽
-			m_ObjWidth = m_image.GetWidth();
-			m_ObjHeight = m_image.GetHeight();
-
-			m_image.GetWidth();
-			m_picture.InvalidateRect(NULL);
-			m_image.Destroy();
-			SetDataStatus(); // 设为false，即没有数据，被取走了
-			TRACE("更新图片完成\r\n");
-		}
-	}
-	CDialog::OnTimer(nIDEvent);
 }
 
 void CWatchDlg::OnLButtonDblClk(UINT nFlags, CPoint point)
@@ -260,6 +225,7 @@ LRESULT CWatchDlg::OnSendPackAck(WPARAM wParam, LPARAM lParam)
 {
 	CPacket* pack = (CPacket*)wParam;
 	if (lParam == -1 || lParam == -2) {
+		SetDataStatus(); // 即 m_hasData = false;
 		TRACE("失败：%d\r\n", (int)lParam);
 	}
 	else{

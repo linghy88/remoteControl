@@ -36,7 +36,7 @@ public:
 				MB_OK | MB_ICONERROR);
 		}
 	}*/
-	void RunCommand(int status,std::list<CPacket>& lstPackets, CPacket& inPack) {
+	void RunCommand(int status, std::list<CPacket>& lstPackets, CPacket& inPack) {
 		if (status > 0) {
 			int ret = ExcuteCmd(status, lstPackets, inPack);
 
@@ -134,6 +134,7 @@ protected:
 	}
 
 	// 下载指定文件
+#define READ_FILE_LEN 8192
 	int DownloadFile(std::list<CPacket>& lstPackets, CPacket& inPack) {
 		std::string strPath = inPack.strData;
 		long long dataSize = 0; // 数据长度
@@ -155,13 +156,13 @@ protected:
 			lstPackets.emplace_back(head); // 发送文件总长度，做进度条
 			fseek(pFile, 0, SEEK_SET); // ！！！重新置为文件开头
 
-			char buf[1024]{};
+			char* buf = new char[READ_FILE_LEN];
 			size_t readlen = 0;
 			do {
-				readlen = fread(buf, 1, 1024, pFile);
+				readlen = fread(buf, 1, READ_FILE_LEN, pFile);
 				CPacket pack(4, (BYTE*)buf, readlen);
 				lstPackets.emplace_back(pack);
-			} while (readlen >= 1024); // 只要文件数据<1024，说明后续已经没有数据了
+			} while (readlen >= READ_FILE_LEN); // 只要文件数据<READ_FILE_LEN，说明后续已经没有数据了
 		}
 		CPacket pack(4, NULL, 0);
 		lstPackets.emplace_back(pack);

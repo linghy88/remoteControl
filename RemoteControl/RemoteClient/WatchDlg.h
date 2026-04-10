@@ -37,7 +37,7 @@ protected:
 public:
 	CPoint UserPoint2ServerPoint(CPoint& point, bool isGlobalPoint = false);
 	virtual BOOL OnInitDialog();
-	afx_msg void OnTimer(UINT_PTR nIDEvent);
+	/*afx_msg void OnTimer(UINT_PTR nIDEvent);*/
 	CStatic m_picture;
 	afx_msg void OnLButtonDblClk(UINT nFlags, CPoint point);
 	afx_msg void OnLButtonDown(UINT nFlags, CPoint point);

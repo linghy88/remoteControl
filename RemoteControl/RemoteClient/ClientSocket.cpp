@@ -25,21 +25,21 @@ bool CClientSocket::SendPack(HWND hWnd, CPacket& pack, bool AutoClose, LPARAM lP
 	WPARAM packData = (WPARAM)new PacketData(strdata.data(), strdata.size(), nMode, lParam);
 	bool ret = PostThreadMessage(m_threadId, WM_SEND_PACK, packData, (LPARAM)hWnd);
 	if (!ret) {
-		delete &packData;
+		delete& packData;
 	}
 	return ret;
 }
 
 // 解包发送ACK包数据
 void CClientSocket::DealPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
-{
+{	
 	HWND hWnd = (HWND)lParam;
 	// 通过new的方式发送，避免在传递过程中，由于变量析构导致数据问题
 	PacketData data = *(PacketData*)wParam;
 	delete (PacketData*)wParam; // 需要主动delete
-	if (InitScoket() == true) {
+	if (InitScoket() == true) {		
 		int ret = send(m_clnt, (char*)data.strData.c_str(), (int)data.strData.size(), 0); // 发送消息
-		TRACE("ret=%d\r\n", ret);
+		TRACE("sendLen=%d\r\n", ret);
 		if (ret > 0) {
 			std::string strBuffer;
 			strBuffer.resize(BUF_SIZE);
@@ -62,7 +62,7 @@ void CClientSocket::DealPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
 								return;
 							}
 							index -= dealLen;
-							TRACE("index = %d deallen=%d\r\n", index, dealLen);
+							//TRACE("index = %d deallen=%d\r\n", index, dealLen);
 							memmove(pBuffer, pBuffer + dealLen, index);
 						}
 						else {
@@ -71,6 +71,8 @@ void CClientSocket::DealPacket(UINT Msg, WPARAM wParam, LPARAM lParam)
 					}
 				}
 				else {
+					// 防止连接错误，直接导致m_hasData未被置为空状态，而没有发送新连接去服务端
+					::SendMessage(hWnd, WM_SEND_PACK_ACK, NULL, -1); 
 					CloseSock();
 				}
 			}

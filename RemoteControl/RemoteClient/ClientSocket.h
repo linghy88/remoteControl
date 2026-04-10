@@ -204,7 +204,7 @@ struct PacketData {
 
 // 将wsa错误码转换为字符串信息
 std::string GetErrorInfo(int wsaErrorCode);
-
+static long conCount = 0;
 class CClientSocket
 {
 public:
@@ -214,7 +214,9 @@ public:
 		static CClientSocket m_instance; // c++11之后，静态变量是线程安全的
 		return m_instance;
 	}
+	
 	bool InitScoket() {
+		TRACE("请求连接次数：%d\r\n", ++conCount);
 		if (m_clnt != INVALID_SOCKET) CloseSock();
 		m_clnt = socket(PF_INET, SOCK_STREAM, 0);
 		TRACE("新sock=%d\r\n", m_clnt);
